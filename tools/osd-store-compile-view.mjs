@@ -40,9 +40,20 @@ export function checkView(root, view, overlay) {
   if (hashOf(root, inputsOf(root), {overlay}) !== view.hash) throw superseded();
   if (genHash(root) !== view.gen) throw superseded("generated inputs changed");
 }
+// a view crosses to the compiler as JSON, its digests as pairs: index them
+// once per view, not once per file read
+const indexed = new WeakMap();
+function digestsOf(view) {
+  let digests = indexed.get(view);
+  if (digests === undefined) {
+    digests = new Map(view.digests.map(([file, digest]) => [resolve(file), digest]));
+    indexed.set(view, digests);
+  }
+  return digests;
+}
 export function checkRead(view) {
   if (!view) return undefined;
-  const digests = new Map(view.digests.map(([file, digest]) => [resolve(file), digest]));
+  const digests = digestsOf(view);
   return (file, bytes) => {
     if (createHash("sha256").update(bytes).digest("hex") !== digests.get(resolve(file))) throw superseded(`${basename(file)} changed while being read`);
   };
