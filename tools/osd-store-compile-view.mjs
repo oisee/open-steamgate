@@ -51,6 +51,10 @@ function digestsOf(view) {
   }
   return digests;
 }
+// the digest a file has in the view, gen/ included: undefined without a view
+export function viewDigest(view, file) {
+  return view ? digestsOf(view).get(resolve(file)) : undefined;
+}
 export function checkRead(view) {
   if (!view) return undefined;
   const digests = digestsOf(view);
