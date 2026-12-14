@@ -69,6 +69,7 @@
     "test/build-lock-wait.mjs",
     "test/rap-bdef-parse.mjs",
     "test/rap-derived-types.mjs",
-    "test/rap-runtime-gen.mjs"
+    "test/rap-runtime-gen.mjs",
+    "test/cloud-check.mjs"
   ]
 }

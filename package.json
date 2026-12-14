@@ -78,6 +78,7 @@
     "segw:tables": "node tools/segw-tables.mjs",
     "segw:tree": "node tools/segw-tree.mjs",
     "segw:cloud": "node tools/segw-cloud.mjs",
+    "cloud:check": "node tools/cloud-check.mjs",
     "osd": "node tools/osd-store.mjs",
     "osd:xref": "node tools/osd-xref.mjs",
     "osd:sql": "node tools/osd-data.mjs",
