@@ -43,7 +43,9 @@ namespace that the code reaches:
 `/namespace/` the folder holds objects of (read off the abapGit file
 names, `#ns#…`), plus each one named with `--namespace`. Any other
 `/namespace/` (`/IWBEP/`, `/BOBF/`, a partner's) is looked up like any
-other API. The run prints the namespace it used.
+other API. The run prints the namespace it used. So, by design, a single
+`#ns#…` file in the folder makes that `/ns/` ours: check a folder of your
+own code, not one with SAP's objects copied into it.
 
 Each one is looked up in SAP's public release-state list:
 - `released` passes;
