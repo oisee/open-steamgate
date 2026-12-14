@@ -7,15 +7,16 @@ so `npm run cloud:check` answers offline (backlog Track K, K.1,
 ```
 npm run cloud:check -- <folder>              # an abapGit folder
 npm run cloud:check -- <folder> --json       # the findings as JSON
-npm run cloud:check -- <folder> --list <release-info.json> --deps <path>...
+npm run cloud:check -- <folder> --list <release-info.json> --deps <path>... --namespace /ns/...
 ```
 
 Exit 0 means no violations (warnings allowed), 1 means violations, 2 means
 the check could not run. Every run prints how much it looked at:
 
 ```
-cloud-check: 447 objects, 6320 references to 77 objects outside the customer namespace, 6320 of them to released APIs
-cloud-check: 0 violation(s), 0 warning(s), 575 unchecked (what abaplint cannot check)
+cloud-check: customer namespace ^(Z|Y|LCL_|LTCL_|LIF_|TY_|\/DMO\/)
+cloud-check: 255 objects, 707 references to 28 objects outside the customer namespace, 707 of them to released APIs
+cloud-check: 0 violation(s), 0 warning(s), 8 unchecked (what abaplint cannot check)
 ```
 
 ## Two halves
@@ -29,10 +30,20 @@ rules:
 The informational `npm run segw:cloud` does the same over `src/segw`.
 
 **The APIs.** The check collects every object outside the customer
-namespace (`Z`, `Y`, local names, any `/namespace/`) that the code reaches:
+namespace that the code reaches:
 - abaplint's void references to classes, interfaces, tables and types;
 - the resolved references into the dependencies below;
-- `CALL FUNCTION` by literal name.
+- `CALL FUNCTION` by literal name;
+- a class announced with `CLASS … DEFINITION DEFERRED` or `LOAD` (abaplint
+  takes it for a local class);
+- in a statement abaplint could not parse, a name before `=>` or after
+  `NEW`, `REF TO` or `TYPE`: such a statement has no references of its own.
+
+**The customer namespace** is `Z`, `Y` and local names, plus each
+`/namespace/` the folder holds objects of (read off the abapGit file
+names, `#ns#…`), plus each one named with `--namespace`. Any other
+`/namespace/` (`/IWBEP/`, `/BOBF/`, a partner's) is looked up like any
+other API. The run prints the namespace it used.
 
 Each one is looked up in SAP's public release-state list:
 - `released` passes;
@@ -54,8 +65,9 @@ holds 7067 objects:
 - 165 notToBeReleased.
 
 **Pinning:** the commit is pinned in `tools/cloud-check.mjs` (`LIST`). The
-first run fetches the file into `.local/cloud-check/<commit>/`. It is not
-vendored into this repository. `--list` reads another file of the same
+first run fetches the file into `.local/cloud-check/<commit>/` of this
+repository, whatever the working folder, and keeps it only if it parses.
+It is not vendored into this repository. `--list` reads another file of the same
 shape, for example the S/4HANA Cloud Private Edition files in the same
 repository.
 
@@ -109,19 +121,35 @@ Cloud, so every language finding there is abaplint's, not the code's.
   - what EML statements bind.
 
   Every `check_syntax` finding in an object that uses them is unchecked, and
-  so is one in an object that has a parser gap. Both are broad on purpose:
+  so is one in an object that has a parser gap. "Uses them" is read off
+  the object's statements, never its comments. Both are broad on purpose:
   a typing error after a statement abaplint could not read says nothing.
 - **object types the list itself carries** (`ENHS`, `NONT`, `RONT`, …), and
   `ENHO`, the implementation of a released BAdI, whose definition (`ENHS`)
   is listed. abaplint's `cloud_types` refuses them.
 
-**The measurement**, 115 ABAP files in 447 objects:
+**The measurement, reproduced by the test**, on the scenario as
+`packs/rap-flight` fetches it (the managed scenario and what it reads):
 
-| | before | after |
+| | |
+|---|---|
+| objects | 255 |
+| API references checked | 707, to 28 objects, all released |
+| violations | 0 |
+| unchecked | 8: 4 `parser_error`, 2 `check_syntax`, 2 `cloud_types` |
+
+`test/cloud-check.mjs` asserts these counts, and skips, saying why, when
+the pack or the list has not been fetched.
+
+**The whole scenario, measured once** (all its folders, including draft,
+unmanaged and hierarchy, 115 ABAP files in 447 objects; not in a test,
+because no pack fetches all of it):
+
+| | first version | now |
 |---|---|---|
 | violations | 1165 | 0 |
-| unchecked | — | 575 in 51 files: 445 `check_syntax`, 122 `parser_error`, 8 `cloud_types` |
-| API references checked | — | 6320, to 77 objects, all released |
+| unchecked | — | 574 |
+| API references checked | — | 6373, to 78 objects, all released |
 
 **Negative control.** Four references were planted into one class of the
 same sample:
@@ -140,7 +168,11 @@ successor. Nothing else changed.
 - **References outside ABAP source:** a CDS view's `select from`, or a data
   element in a table's XML. The API half reads ABAP only.
 - **What is hidden by an unchecked finding:** a real typing error in a
-  behavior pool is reported as unchecked, together with abaplint's.
+  behavior pool, or in any object with a statement abaplint could not
+  parse, is reported as unchecked, together with abaplint's. In such a
+  statement only the names described above are looked up: an API reached
+  some other way inside it (a method of a released class on a variable,
+  say) is not seen.
 - **The language half is three rules,** not the ATC checks of a system.
 
 ## Test
@@ -153,4 +185,11 @@ a release list of the same shape, with made-up names. It covers:
 - a statement outside the language refused;
 - a valid statement abaplint cannot parse reported as unchecked;
 - the reference counts, so that a clean result can be told from one that
-  looked at nothing.
+  looked at nothing;
+- a `/namespace/` the folder does not own looked up (type, class and
+  function module), and not looked up once named with `--namespace`;
+- a class announced with `DEFINITION DEFERRED` looked up;
+- a typing error kept an error when only a comment mentions an entity;
+- a class called inside an unparsed statement found;
+- a `package.json` in the folder not read;
+- a download that does not parse not kept in the cache.

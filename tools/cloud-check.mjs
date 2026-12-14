@@ -13,10 +13,12 @@
 // The list is SAP's https://github.com/SAP/abap-atc-cr-cv-s4hc (Apache-2.0),
 // fetched at the commit pinned below into .local/ and never vendored here.
 //
-// Usage: node tools/cloud-check.mjs <folder> [--list <release-info.json>] [--deps <folder>]... [--json]
+// Usage: node tools/cloud-check.mjs <folder> [--list <release-info.json>]
+//          [--deps <path>]... [--namespace /ns/]... [--json]
 // Exit: 0 clean (warnings allowed), 1 violations, 2 the check could not run.
 import {existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from "node:fs";
-import {basename, join, relative, resolve} from "node:path";
+import {basename, dirname, join, relative, resolve} from "node:path";
+import {fileURLToPath} from "node:url";
 import * as abaplint from "@abaplint/core";
 import {runsAs} from "./osd-main.mjs";
 
@@ -27,10 +29,33 @@ export const LIST = {
   file: "src/objectReleaseInfo_BTPLatest.json",
 };
 
-// the customer namespace: what is ours is not looked up
-const OURS = "^(Z|Y|LCL_|LTCL_|LIF_|TY_|/[A-Z0-9_]+/)";
+// the repository this tool belongs to: where the list is cached and where
+// the default dependencies are, whatever the caller's working folder
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+// The customer namespace: what is ours is not looked up. Z, Y and local
+// names always; a /namespace/ only when the folder holds objects of it or it
+// is named with --namespace. Any other /namespace/ (/IWBEP/, /BOBF/, ...) is
+// SAP's or a partner's, and is looked up like any other API.
+const CUSTOMER = ["Z", "Y", "LCL_", "LTCL_", "LIF_", "TY_"];
+export function oursOf(namespaces = []) {
+  const ns = [...new Set(namespaces.map((n) => n.toUpperCase()))].map((n) => n.replace(/[/\\^$.*+?()[\]{}|]/g, "\\$&"));
+  return `^(${[...CUSTOMER, ...ns].join("|")})`;
+}
 const LANGUAGE_RULES = ["parser_error", "check_syntax", "cloud_types"];
-const SOURCE = /\.(abap|xml|asddls|asbdef|acds|srvdsrv|asdcls|json)$/i;
+// abapGit files: ABAP, the XML beside it, CDS and RAP sources, and the
+// <name>.<type>.json files; not a package.json that happens to be there
+const SOURCE = /\.(abap|xml|asddls|asbdef|acds|srvdsrv|asdcls)$|\.[a-z0-9]{4}\.json$/i;
+
+// the /namespace/s of the objects in a folder, from their abapGit file names
+export function namespacesIn(folder) {
+  const found = new Set();
+  for (const path of walk(folder)) {
+    const m = /^#([a-z0-9_]+)#/i.exec(basename(path)) ?? /^\(([a-z0-9_]+)\)/i.exec(basename(path));
+    if (m) found.add(`/${m[1].toUpperCase()}/`);
+  }
+  return [...found].sort();
+}
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir).sort()) {
@@ -48,7 +73,7 @@ function walk(dir, out = []) {
 // code be typed; whether the code may use them is the list's answer.
 const ROOTS = /^(cx_root|cx_static_check|cx_dynamic_check|cx_no_check|if_message|if_t100_message|if_t100_dyn_msg|if_serializable_object|if_oo_adt_classrun|if_oo_adt_classrun_out)\./;
 
-export function defaultDeps(root) {
+export function defaultDeps(root = ROOT) {
   const deps = [];
   const config = join(root, "abap_transpile.json");
   if (existsSync(config)) {
@@ -68,10 +93,10 @@ export function defaultDeps(root) {
   return deps;
 }
 
-export function registryOf(folder, deps = []) {
+export function registryOf(folder, deps = [], ours = oursOf()) {
   const config = abaplint.Config.getDefault(abaplint.Version.Cloud).get();
   config.global.files = "/**/*.*";
-  config.syntax.errorNamespace = OURS;
+  config.syntax.errorNamespace = ours;
   config.rules = Object.fromEntries(LANGUAGE_RULES.map((r) => [r, true]));
   const reg = new abaplint.Registry(new abaplint.Config(JSON.stringify(config)));
   for (const path of walk(folder)) reg.addFile(new abaplint.MemoryFile(path, readFileSync(path, "utf8")));
@@ -107,6 +132,11 @@ function dependency(reg, types, name) {
   });
 }
 
+// keywords that follow TO, TYPE or NEW in a statement abaplint could not
+// parse (MAPPING TO ENTITY, TYPE TABLE FOR ...); never a class or a type
+const KEYWORDS = new Set(["ENTITY", "ENTITIES", "TABLE", "STANDARD", "SORTED", "HASHED", "RANGE", "REF", "LINE", "DATA",
+  "STRUCTURE", "RESPONSE", "REQUEST", "EARLY", "LATE", "CORRESPONDING", "VALUE", "ANY", "OF"]);
+
 function referencesOf(reg) {
   const found = [];
   let local = new Set();
@@ -118,12 +148,20 @@ function referencesOf(reg) {
     // a name the object declares itself (a local class named in FRIENDS
     // before its definition, a type abaplint could not derive) is not an API
     local = new Set();
+    const announced = [];
     for (const file of obj.getABAPFiles()) {
       for (const s of file.getStatements()) {
-        const m = /^(TYPES|CLASS|INTERFACE|DATA)\b\s*:?\s*(BEGIN\s+OF\s+)?([\w\/%]+)/i.exec(s.concatTokens());
+        const text = s.concatTokens();
+        // DEFERRED and LOAD announce a class, they do not declare one: a
+        // global SAP class may be announced that way, and abaplint then
+        // takes it for a local one. The announcement itself is the reference
+        const announce = /^(CLASS|INTERFACE)\s+([\w\/]+)\s+(DEFINITION\s+)?(DEFERRED|LOAD)\b/i.exec(text);
+        if (announce) { announced.push([announce[2], file.getFilename(), s.getTokens()[1]]); continue; }
+        const m = /^(TYPES|CLASS|INTERFACE|DATA)\b\s*:?\s*(BEGIN\s+OF\s+)?([\w\/%]+)/i.exec(text);
         if (m) local.add(m[3].toUpperCase());
       }
     }
+    for (const [name, file, token] of announced) push("oo", name, file, token);
     const scope = new abaplint.SyntaxLogic(reg, obj).run().spaghetti;
     const visit = (node) => {
       for (const r of node.getData().references) {
@@ -144,6 +182,19 @@ function referencesOf(reg) {
     visit(scope.getTop());
     for (const file of obj.getABAPFiles()) {
       for (const s of file.getStatements()) {
+        // A statement abaplint could not parse has no references; its tokens
+        // still name what it calls. A name is taken where only a class,
+        // interface or type can stand: before =>, after NEW, TYPE or REF TO
+        if (s.get() instanceof abaplint.Unknown) {
+          const tokens = s.getTokens();
+          tokens.forEach((t, i) => {
+            const name = t.getStr();
+            if (!/^[\w\/]+$/.test(name) || /^\d/.test(name) || KEYWORDS.has(name.toUpperCase())) return;
+            const before = tokens[i - 1]?.getStr().toUpperCase(), after = tokens[i + 1]?.getStr();
+            if (after === "=>" || ["NEW", "TO", "TYPE"].includes(before)) push(after === "=>" || before !== "TYPE" ? "oo" : "type", name, file.getFilename(), t);
+          });
+          continue;
+        }
         if (!(s.get() instanceof abaplint.Statements.CallFunction)) continue;
         const name = s.findDirectExpression(abaplint.Expressions.FunctionName)?.findFirstExpression(abaplint.Expressions.Constant);
         if (name) push("func", name.concatTokens().replace(/^['`]|['`]$/g, ""), file.getFilename(), name.getFirstToken());
@@ -155,7 +206,6 @@ function referencesOf(reg) {
   return found.filter((f) => !seen.has(`${f.kind} ${f.name} ${f.file} ${f.row} ${f.col}`) && seen.add(`${f.kind} ${f.name} ${f.file} ${f.row} ${f.col}`));
 }
 
-const ours = new RegExp(OURS, "i");
 
 // What abaplint (2.120.121) cannot check, measured on SAP's public RAP
 // reference scenario, which is written for ABAP Cloud (docs/cloud-check.md):
@@ -178,7 +228,22 @@ const PARSER_GAPS = [
 // RAP typing abaplint does not derive: the implicit parameters of a
 // behavior pool, the derived types (TABLE FOR READ RESULT, RESPONSE FOR ...)
 // and what EML statements bind
-const RAP_TYPED = /\bFOR\s+BEHAVIOR\s+OF\b|\b(TABLE|STRUCTURE)\s+FOR\b|\bRESPONSE\s+FOR\b|\bENTITIES\b|\bENTITY\b/i;
+// and what EML statements bind. Read off statements, so a comment that
+// mentions an entity does not count
+const RAP_TYPED = /\bFOR\s+BEHAVIOR\s+OF\b|\b(TABLE|STRUCTURE)\s+FOR\b|\bRESPONSE\s+FOR\b|^(READ|MODIFY|COMMIT|ROLLBACK)\s+ENTIT(Y|IES)\b|^GET\s+PERMISSIONS\b|^SET\s+LOCKS\b|^RAISE\s+ENTITY\s+EVENT\b|\bMAPPING\s+TO\s+ENTITY\b/i;
+function rapTyped(reg) {
+  const typed = new Set();
+  for (const obj of reg.getObjects()) {
+    if (!(obj instanceof abaplint.ABAPObject) || reg.isDependency(obj)) continue;
+    for (const file of obj.getABAPFiles()) {
+      if (file.getStatements().some((s) => RAP_TYPED.test(s.concatTokens()))) {
+        typed.add(objectOf(file.getFilename()));
+        break;
+      }
+    }
+  }
+  return typed;
+}
 function parserGap(issue, sourceOf) {
   const text = sourceOf(issue.getFilename());
   const line = text.split("\n").slice(issue.getStart().getRow() - 1).join("\n").split(".")[0] + ".";
@@ -186,22 +251,12 @@ function parserGap(issue, sourceOf) {
 }
 // all source files of the object a file belongs to
 const objectOf = (file) => file.replace(/\.(clas|intf|prog|fugr)\.[^/]*$/, ".$1");
-function gaps(issues, sourceOf, kinds) {
-  const gapped = new Set(), rap = new Map(), out = new Set();
+function gaps(issues, sourceOf, kinds, rap) {
+  const gapped = new Set(), out = new Set();
   for (const issue of issues) if (issue.getKey() === "parser_error" && parserGap(issue, sourceOf)) { out.add(issue); gapped.add(objectOf(issue.getFilename())); }
-  const isRap = (obj, files) => {
-    if (!rap.has(obj)) rap.set(obj, files.some((f) => RAP_TYPED.test(sourceOf(f))));
-    return rap.get(obj);
-  };
-  const filesOf = new Map();
   for (const issue of issues) {
     const obj = objectOf(issue.getFilename());
-    if (!filesOf.has(obj)) filesOf.set(obj, new Set());
-    filesOf.get(obj).add(issue.getFilename());
-  }
-  for (const issue of issues) {
-    const obj = objectOf(issue.getFilename());
-    if (issue.getKey() === "check_syntax" && (gapped.has(obj) || isRap(obj, [...filesOf.get(obj), `${obj}.abap`])))
+    if (issue.getKey() === "check_syntax" && (gapped.has(obj) || rap.has(obj)))
       out.add(issue);
     // an object type SAP's own list carries is one ABAP Cloud has
     const type = /Object type (\w+) not supported in cloud/.exec(issue.getMessage())?.[1];
@@ -216,8 +271,9 @@ function gaps(issues, sourceOf, kinds) {
   return out;
 }
 
-export function check(folder, list, deps = []) {
-  const reg = registryOf(folder, deps);
+export function check(folder, list, deps = [], namespaces = []) {
+  const ours = new RegExp(oursOf([...namespacesIn(folder), ...namespaces]), "i");
+  const reg = registryOf(folder, deps, ours.source);
   const root = resolve(folder);
   const where = (file) => relative(root, file) || basename(file);
   const findings = [];
@@ -227,7 +283,7 @@ export function check(folder, list, deps = []) {
     return sources.get(file);
   };
   const issues = reg.findIssues();
-  const unchecked = gaps(issues, sourceOf, list.kinds ?? new Set());
+  const unchecked = gaps(issues, sourceOf, list.kinds ?? new Set(), rapTyped(reg));
   for (const issue of issues) {
     // In the Cloud version abaplint refuses every function module it has no
     // source for, released or not: it cannot know which. The API half
@@ -253,19 +309,27 @@ export function check(folder, list, deps = []) {
   }
   findings.sort((a, b) => a.file.localeCompare(b.file) || a.row - b.row);
   // what was looked at, so that "no violations" can be told from "nothing checked"
-  findings.stats = {objects: reg.getObjectCount().normal, references: stats.references, apis: stats.objects.size, released: stats.released};
+  findings.stats = {objects: reg.getObjectCount().normal, references: stats.references, apis: stats.objects.size, released: stats.released,
+    namespace: ours.source};
   return findings;
 }
 
-export async function loadList(root, file) {
+export const listCache = (root = ROOT) => join(root, ".local", "cloud-check", LIST.commit, basename(LIST.file));
+
+export async function loadList(root = ROOT, file) {
   if (file) return indexList(JSON.parse(readFileSync(file, "utf8")));
-  const cache = join(root, ".local", "cloud-check", LIST.commit, basename(LIST.file));
+  const cache = listCache(root);
   if (!existsSync(cache)) {
     const url = `${LIST.repository.replace("github.com", "raw.githubusercontent.com")}/${LIST.commit}/${LIST.file}`;
     const response = await fetch(url);
     if (!response.ok) throw new Error(`cannot fetch the released-API list (${response.status}): ${url}`);
-    mkdirSync(join(cache, ".."), {recursive: true});
-    writeFileSync(cache, await response.text());
+    // parsed before it is kept: a broken download must not become a cache
+    const text = await response.text();
+    const index = indexList(JSON.parse(text));
+    if (index.size === 0) throw new Error(`the released-API list is empty: ${url}`);
+    mkdirSync(dirname(cache), {recursive: true});
+    writeFileSync(cache, text);
+    return index;
   }
   return indexList(JSON.parse(readFileSync(cache, "utf8")));
 }
@@ -274,26 +338,28 @@ async function main(args) {
   const json = args.includes("--json");
   const at = args.indexOf("--list");
   const listFile = at >= 0 ? args[at + 1] : undefined;
-  const folder = args.find((a, i) => !a.startsWith("--") && !["--list", "--deps"].includes(args[i - 1]));
+  const folder = args.find((a, i) => !a.startsWith("--") && !["--list", "--deps", "--namespace"].includes(args[i - 1]));
   const deps = args.flatMap((a, i) => args[i - 1] === "--deps" ? [a] : []);
+  const namespaces = args.flatMap((a, i) => args[i - 1] === "--namespace" ? [a] : []);
   if (!folder || !existsSync(folder)) {
-    console.error("usage: npm run cloud:check -- <folder> [--list <release-info.json>] [--json]");
+    console.error("usage: npm run cloud:check -- <folder> [--list <release-info.json>] [--deps <path>]... [--namespace /ns/]... [--json]");
     return 2;
   }
   let list;
   try {
-    list = await loadList(process.cwd(), listFile);
+    list = await loadList(ROOT, listFile);
   } catch (e) {
     console.error(`cloud-check: ${e.message}`);
     return 2;
   }
-  const findings = check(folder, list, deps.length ? deps : defaultDeps(process.cwd()));
+  const findings = check(folder, list, deps.length ? deps : defaultDeps(ROOT), namespaces);
   const errors = findings.filter((f) => f.severity === "error").length;
   const unchecked = findings.filter((f) => f.severity === "unchecked").length;
-  if (json) console.log(JSON.stringify(findings, null, 1));
+  if (json) console.log(JSON.stringify({stats: findings.stats, findings}, null, 1));
   else {
     for (const f of findings) console.log(`${f.file}:${f.row}  ${f.severity}  ${f.rule}  ${f.message}`);
     const st = findings.stats;
+    console.log(`cloud-check: customer namespace ${st.namespace}`);
     console.log(`cloud-check: ${st.objects} objects, ${st.references} references to ${st.apis} objects outside the customer namespace, ${st.released} of them to released APIs`);
     console.log(`cloud-check: ${errors} violation(s), ${findings.length - errors - unchecked} warning(s), ${unchecked} unchecked (what abaplint cannot check)`);
   }
