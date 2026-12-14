@@ -137,6 +137,12 @@ function dependency(reg, types, name) {
 const KEYWORDS = new Set(["ENTITY", "ENTITIES", "TABLE", "STANDARD", "SORTED", "HASHED", "RANGE", "REF", "LINE", "DATA",
   "STRUCTURE", "RESPONSE", "REQUEST", "EARLY", "LATE", "CORRESPONDING", "VALUE", "ANY", "OF"]);
 
+// the built-in and generic types, and the ABAP type pool's abap_bool:
+// after TYPE they are no API (CREATE OBJECT o TYPE string FOR TESTING)
+const BUILTIN = new Set(["STRING", "XSTRING", "I", "INT1", "INT2", "INT8", "C", "N", "P", "X", "D", "T", "F",
+  "DECFLOAT16", "DECFLOAT34", "UTCLONG", "ABAP_BOOL", "ANY", "DATA", "SIMPLE", "CLIKE", "CSEQUENCE", "XSEQUENCE",
+  "NUMERIC", "DECFLOAT", "OBJECT", "INDEX", "TABLE"]);
+
 function referencesOf(reg) {
   const found = [];
   let local = new Set();
@@ -189,7 +195,7 @@ function referencesOf(reg) {
           const tokens = s.getTokens();
           tokens.forEach((t, i) => {
             const name = t.getStr();
-            if (!/^[\w\/]+$/.test(name) || /^\d/.test(name) || KEYWORDS.has(name.toUpperCase())) return;
+            if (!/^[\w\/]+$/.test(name) || /^\d/.test(name) || KEYWORDS.has(name.toUpperCase()) || BUILTIN.has(name.toUpperCase())) return;
             const before = tokens[i - 1]?.getStr().toUpperCase(), after = tokens[i + 1]?.getStr();
             if (after === "=>" || ["NEW", "TO", "TYPE"].includes(before)) push(after === "=>" || before !== "TYPE" ? "oo" : "type", name, file.getFilename(), t);
           });

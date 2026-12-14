@@ -44,6 +44,10 @@ describe("cloud-check: would this code pass in ABAP Cloud", function () {
     expect(at(9, "zcl_cloud_check_demo.clas.testclasses.abap").map((f) => [f.severity, f.rule])).to.deep.equal([["unchecked", "parser_error"]]);
   });
 
+  it("takes a built-in type in an unparsed statement for no API", () => {
+    expect(at(21, "zcl_cloud_check_demo.clas.testclasses.abap").map((f) => [f.severity, f.rule, f.object ?? ""])).to.deep.equal([["unchecked", "parser_error", ""]]);
+  });
+
   it("does not report abaplint's own refusal of a function module it has no source for", () => {
     expect(findings.filter((f) => /^Function module/.test(f.message))).to.deep.equal([]);
   });
