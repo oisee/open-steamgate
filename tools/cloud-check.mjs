@@ -123,7 +123,9 @@ const KINDS = {
   type: ["DTEL", "TTYP", "TABL", "DDLS", "DOMA", "CLAS", "INTF"],
   table: ["TABL", "DDLS"],
   func: ["FUNC"],
-  ddic: ["DTEL", "TABL", "TTYP", "DOMA", "DDLS"],
+  // a dictionary name may also be a class or interface: a reference field
+  // (COMPTYPE R), a data element with REFKIND R, a table function's class
+  ddic: ["DTEL", "TABL", "TTYP", "DOMA", "DDLS", "CLAS", "INTF"],
 };
 
 function dependency(reg, types, name) {
@@ -144,34 +146,73 @@ const BUILTIN = new Set(["STRING", "XSTRING", "I", "INT1", "INT2", "INT8", "C", 
   "DECFLOAT16", "DECFLOAT34", "UTCLONG", "ABAP_BOOL", "ANY", "DATA", "SIMPLE", "CLIKE", "CSEQUENCE", "XSEQUENCE",
   "NUMERIC", "DECFLOAT", "OBJECT", "INDEX", "TABLE"]);
 
-// What a CDS view and a dictionary object reach: the sources, joins and
-// associations of a view, the data element or structure of each table
-// field, the domain of a data element, the row type of a table type.
-// [kind, name, file] for each
-function ddicReferencesOf(obj) {
+// What a CDS view and a dictionary object reach: the sources, joins,
+// associations, projection base, redirection targets and table function
+// class of a view; the data element, structure, include or append, check
+// table and reference table of each table field; the domain (or the
+// referenced type) of a data element; the row type of a table type.
+// {refs: [[kind, name, file]...], unchecked: [[file, message]...]}
+const CDS_TRIGGERS = [["PROJECTION", "ON"], ["REDIRECTED", "TO"], ["BY", "METHOD"]];
+function cdsTargets(tree) {
   const out = [];
-  const add = (kind, name, file) => { if (name && file && !/^(ABAP\.|\$)/i.test(name)) out.push([kind, name.trim(), file]); };
+  const walk = (node) => {
+    let last = [];
+    let armed = false;
+    for (const child of node.getChildren()) {
+      if (child instanceof abaplint.Nodes.TokenNode) {
+        last = [...last, child.getFirstToken().getStr().toUpperCase()].slice(-2);
+        if (CDS_TRIGGERS.some(([a, b]) => last[0] === a && last[1] === b)) armed = true;
+        continue;
+      }
+      if (armed && child.get()?.constructor?.name === "CDSName") { out.push(child.concatTokens().replace(/ /g, "")); armed = false; continue; }
+      walk(child);
+    }
+  };
+  walk(tree);
+  return out;
+}
+
+function ddicReferencesOf(obj) {
+  const refs = [];
+  const unchecked = [];
+  const add = (kind, name, file) => {
+    if (typeof name !== "string" || !file) return;
+    name = name.trim();
+    if (name && !/^(ABAP\.|\$|\.)/i.test(name) && !BUILTIN.has(name.toUpperCase())) refs.push([kind, name, file]);
+  };
+  const file = obj instanceof abaplint.Objects.DataDefinition ? obj.findSourceFile() : obj.getXMLFile?.();
   try {
     if (obj instanceof abaplint.Objects.DataDefinition) {
-      const file = obj.findSourceFile();
       const data = obj.getParsedData() ?? (obj.listSources(), obj.getParsedData());
-      for (const r of [...(data?.sources ?? []), ...(data?.relations ?? []), ...(data?.associations ?? [])]) add("table", r.name, file);
+      if (obj.hasParserError() || !data?.tree) {
+        unchecked.push([file, "abaplint cannot parse this CDS source; what it references is not looked up"]);
+      } else {
+        for (const r of [...(data.sources ?? []), ...(data.relations ?? []), ...(data.associations ?? [])]) add("table", r.name, file);
+        for (const name of cdsTargets(data.tree)) add("ddic", name, file);
+      }
     } else if (obj instanceof abaplint.Objects.Table) {
-      const file = obj.getXMLFile();
-      for (const f of obj.getFields() ?? []) if (f.ROLLNAME) add("ddic", f.ROLLNAME, file);
+      const values = obj.parseRaw2()?.abapGit?.["asx:abap"]?.["asx:values"];
+      const rows = values?.DD03P_TABLE?.DD03P;
+      for (const f of Array.isArray(rows) ? rows : rows ? [rows] : []) {
+        add("ddic", f.ROLLNAME, file);
+        add("ddic", f.PRECFIELD, file);
+        add("table", f.CHECKTABLE, file);
+        add("table", f.REFTABLE, file);
+      }
     } else if (obj instanceof abaplint.Objects.DataElement) {
-      add("ddic", obj.getDomainName(), obj.getXMLFile());
+      add("ddic", obj.getDomainName(), file);
     } else if (obj instanceof abaplint.Objects.TableType) {
-      add("ddic", obj.getRowType(), obj.getXMLFile());
+      add("ddic", obj.getRowType(), file);
     }
-  } catch {
-    // a dictionary object abaplint cannot read is the language half's to report
+  } catch (e) {
+    unchecked.push([file, `abaplint cannot read this object (${e.message}); what it references is not looked up`]);
   }
-  return out;
+  return {refs, unchecked};
 }
 
 function referencesOf(reg) {
   const found = [];
+  found.unchecked = [];
   let local = new Set();
   const push = (kind, name, file, token) => {
     if (!local.has(name.toUpperCase())) found.push({kind, name: name.toUpperCase(), file, row: token.getStart().getRow(), col: token.getStart().getCol()});
@@ -187,7 +228,9 @@ function referencesOf(reg) {
     if (reg.isDependency(obj)) continue;
     if (!(obj instanceof abaplint.ABAPObject)) {
       local = new Set();
-      for (const [kind, name, file] of ddicReferencesOf(obj)) pushAt(kind, name, file);
+      const {refs, unchecked} = ddicReferencesOf(obj);
+      for (const [kind, name, file] of refs) pushAt(kind, name, file);
+      for (const [file, message] of unchecked) if (file) found.unchecked.push({file: file.getFilename(), row: 1, message});
       continue;
     }
     // a name the object declares itself (a local class named in FRIENDS
@@ -248,7 +291,9 @@ function referencesOf(reg) {
   }
   // one finding per name and place
   const seen = new Set();
-  return found.filter((f) => !seen.has(`${f.kind} ${f.name} ${f.file} ${f.row} ${f.col}`) && seen.add(`${f.kind} ${f.name} ${f.file} ${f.row} ${f.col}`));
+  const unique = found.filter((f) => !seen.has(`${f.kind} ${f.name} ${f.file} ${f.row} ${f.col}`) && seen.add(`${f.kind} ${f.name} ${f.file} ${f.row} ${f.col}`));
+  unique.unchecked = found.unchecked;
+  return unique;
 }
 
 
@@ -339,7 +384,9 @@ export function check(folder, list, deps = [], namespaces = []) {
       row: issue.getStart().getRow(), message: issue.getMessage()});
   }
   const stats = {references: 0, objects: new Set(), released: 0};
-  for (const r of referencesOf(reg)) {
+  const references = referencesOf(reg);
+  for (const u of references.unchecked) findings.push({severity: "unchecked", half: "api", rule: "ddic_unread", file: where(u.file), row: u.row, message: u.message});
+  for (const r of references) {
     if (ours.test(r.name) || r.name === "") continue;
     stats.references++;
     stats.objects.add(r.name);
