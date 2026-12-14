@@ -15,7 +15,8 @@ ourselves and take no SAP code. A SAP object name appears in a tracked file
 only if a public SAP source shows it, and then with the link.
 
 **Order (Alice, 2026-12-14):**
-- the track opens after the gogen split into Go packages;
+- the track opens after gogen reaches its fixed point (self-hosting
+  steps 4b and 4c) and the simplification after it;
 - K.1 can start now, because it needs nothing from that work.
 
 ```

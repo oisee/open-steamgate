@@ -11,9 +11,9 @@ in `docs/` as `YYYY-MM-DD-topic.md`.
 
 - Alice: the track is open (`docs/backlog/abap-cloud.md`). The ABAP Cloud
   Developer Trial and the BTP trial are gone, and from BTP we take only
-  the ABAP Environment; the work follows the gogen split into Go
-  packages, except K.1 (a released-API check without a system), which can
-  start now.
+  the ABAP Environment; the work follows gogen reaching its fixed point
+  (self-hosting steps 4b and 4c) and the simplification after it, except
+  K.1 (a released-API check without a system), which can start now.
 
 ## gogen: a generic `x` parameter (2026-11-25)
 
