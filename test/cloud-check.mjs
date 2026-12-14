@@ -93,6 +93,24 @@ describe("cloud-check: what is not ours is looked up", function () {
   });
 });
 
+describe("cloud-check: what a view and the dictionary reach", function () {
+  this.timeout(30000);
+  let findings;
+  before(() => { findings = check("test/fixtures/cloud-check/ddic", list); });
+
+  it("looks up a view's source and association targets", () => {
+    expect(findings.filter((f) => f.file.endsWith(".ddls.asddls")).map((f) => [f.row, f.severity, f.object])).to.deep.equal([[4, "error", "OSD_DEMO_TABLE"]]);
+  });
+
+  it("looks up the data element of each table field", () => {
+    expect(findings.filter((f) => f.file.endsWith(".tabl.xml")).map((f) => [f.row, f.severity, f.object])).to.deep.equal([[22, "error", "OSD_DEMO_INTERNAL_DTEL"]]);
+  });
+
+  it("counts the released ones it passed", () => {
+    expect(findings.stats).to.include({references: 4, apis: 4, released: 2});
+  });
+});
+
 // The numbers docs/cloud-check.md gives, reproduced: SAP's public RAP
 // reference scenario as packs/rap-flight fetches it, against the pinned
 // list. Skipped, saying why, when either has not been fetched.
@@ -109,7 +127,7 @@ describe("cloud-check over the rap-flight pack", function () {
     const count = {};
     for (const f of findings) count[`${f.severity} ${f.rule}`] = (count[`${f.severity} ${f.rule}`] ?? 0) + 1;
     expect(count).to.deep.equal({"unchecked parser_error": 4, "unchecked check_syntax": 2, "unchecked cloud_types": 2});
-    expect(findings.stats).to.deep.equal({objects: 255, references: 707, apis: 28, released: 707, namespace: "^(Z|Y|LCL_|LTCL_|LIF_|TY_|\\/DMO\\/)"});
+    expect(findings.stats).to.deep.equal({objects: 255, references: 785, apis: 42, released: 785, namespace: "^(Z|Y|LCL_|LTCL_|LIF_|TY_|\\/DMO\\/)"});
   });
 });
 
@@ -127,7 +145,7 @@ describe("cloud-check: the list's cache", function () {
 
   it("keeps a download that parses", async () => {
     globalThis.fetch = async () => new Response(readFileSync("test/fixtures/cloud-check/release-info.json", "utf8"), {status: 200});
-    expect((await loadList(root)).size).to.equal(5);
+    expect((await loadList(root)).size).to.equal(6);
     expect(existsSync(listCache(root))).to.equal(true);
   });
 });

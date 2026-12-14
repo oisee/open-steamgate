@@ -1,11 +1,55 @@
 {
  "formatVersion": "1",
  "objectReleaseInfo": [
-  {"tadirObject": "CLAS", "tadirObjName": "CL_OSD_DEMO_RELEASED", "objectType": "CLAS", "objectKey": "CL_OSD_DEMO_RELEASED", "state": "released"},
-  {"tadirObject": "CLAS", "tadirObjName": "CL_OSD_DEMO_OLD", "objectType": "CLAS", "objectKey": "CL_OSD_DEMO_OLD", "state": "deprecated",
-   "successors": [{"tadirObject": "CLAS", "tadirObjName": "CL_OSD_DEMO_RELEASED", "objectType": "CLAS", "objectKey": "CL_OSD_DEMO_RELEASED"}]},
-  {"tadirObject": "DTEL", "tadirObjName": "OSD_DEMO_DTEL", "objectType": "DTEL", "objectKey": "OSD_DEMO_DTEL", "state": "released"},
-  {"tadirObject": "FUGR", "tadirObjName": "OSD_DEMO_FUGR", "objectType": "FUNC", "objectKey": "OSD_DEMO_FUNC", "state": "notToBeReleased"},
-  {"tadirObject": "FUGR", "tadirObjName": "OSD_DEMO_FUGR", "objectType": "FUNC", "objectKey": "OSD_DEMO_RELEASED_FUNC", "state": "released"}
+  {
+   "tadirObject": "CLAS",
+   "tadirObjName": "CL_OSD_DEMO_RELEASED",
+   "objectType": "CLAS",
+   "objectKey": "CL_OSD_DEMO_RELEASED",
+   "state": "released"
+  },
+  {
+   "tadirObject": "CLAS",
+   "tadirObjName": "CL_OSD_DEMO_OLD",
+   "objectType": "CLAS",
+   "objectKey": "CL_OSD_DEMO_OLD",
+   "state": "deprecated",
+   "successors": [
+    {
+     "tadirObject": "CLAS",
+     "tadirObjName": "CL_OSD_DEMO_RELEASED",
+     "objectType": "CLAS",
+     "objectKey": "CL_OSD_DEMO_RELEASED"
+    }
+   ]
+  },
+  {
+   "tadirObject": "DTEL",
+   "tadirObjName": "OSD_DEMO_DTEL",
+   "objectType": "DTEL",
+   "objectKey": "OSD_DEMO_DTEL",
+   "state": "released"
+  },
+  {
+   "tadirObject": "FUGR",
+   "tadirObjName": "OSD_DEMO_FUGR",
+   "objectType": "FUNC",
+   "objectKey": "OSD_DEMO_FUNC",
+   "state": "notToBeReleased"
+  },
+  {
+   "tadirObject": "FUGR",
+   "tadirObjName": "OSD_DEMO_FUGR",
+   "objectType": "FUNC",
+   "objectKey": "OSD_DEMO_RELEASED_FUNC",
+   "state": "released"
+  },
+  {
+   "tadirObject": "DDLS",
+   "tadirObjName": "I_OSD_DEMO_RELEASED",
+   "objectType": "CDS_STOB",
+   "objectKey": "I_OSD_DEMO_RELEASED",
+   "state": "released"
+  }
  ]
 }

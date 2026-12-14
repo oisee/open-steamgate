@@ -15,7 +15,7 @@ the check could not run. Every run prints how much it looked at:
 
 ```
 cloud-check: customer namespace ^(Z|Y|LCL_|LTCL_|LIF_|TY_|\/DMO\/)
-cloud-check: 255 objects, 707 references to 28 objects outside the customer namespace, 707 of them to released APIs
+cloud-check: 255 objects, 785 references to 42 objects outside the customer namespace, 785 of them to released APIs
 cloud-check: 0 violation(s), 0 warning(s), 8 unchecked (what abaplint cannot check)
 ```
 
@@ -34,6 +34,9 @@ namespace that the code reaches:
 - abaplint's void references to classes, interfaces, tables and types;
 - the resolved references into the dependencies below;
 - `CALL FUNCTION` by literal name;
+- a CDS view's sources, joins and association targets;
+- the data element or structure of each table field, the domain of a data
+  element and the row type of a table type, from their XML;
 - a class announced with `CLASS … DEFINITION DEFERRED` or `LOAD` (abaplint
   takes it for a local class);
 - in a statement abaplint could not parse, a name before `=>` or after
@@ -136,7 +139,7 @@ Cloud, so every language finding there is abaplint's, not the code's.
 | | |
 |---|---|
 | objects | 255 |
-| API references checked | 707, to 28 objects, all released |
+| API references checked | 785, to 42 objects, all released |
 | violations | 0 |
 | unchecked | 8: 4 `parser_error`, 2 `check_syntax`, 2 `cloud_types` |
 
@@ -151,7 +154,7 @@ because no pack fetches all of it):
 |---|---|---|
 | violations | 1165 | 0 |
 | unchecked | — | 574 |
-| API references checked | — | 6373, to 78 objects, all released |
+| API references checked | — | 6525, to 88 objects, all released |
 
 **Negative control.** Four references were planted into one class of the
 same sample:
@@ -167,8 +170,10 @@ successor. Nothing else changed.
 
 - **References made at run time:** a dynamic class or method name, or a
   dynamic `CALL FUNCTION`.
-- **References outside ABAP source:** a CDS view's `select from`, or a data
-  element in a table's XML. The API half reads ABAP only.
+- **References in other sources:** behavior definitions, service
+  definitions, metadata extensions and access controls are not read; a
+  CDS view's elements are not typed (a `cast` to a data element is not
+  looked up).
 - **What is hidden by an unchecked finding:** a real typing error in a
   behavior pool, or in any object with a statement abaplint could not
   parse, is reported as unchecked, together with abaplint's. In such a
@@ -194,4 +199,6 @@ a release list of the same shape, with made-up names. It covers:
 - a typing error kept an error when only a comment mentions an entity;
 - a class called inside an unparsed statement found;
 - a `package.json` in the folder not read;
-- a download that does not parse not kept in the cache.
+- a download that does not parse not kept in the cache;
+- a view's source and association target, and a table field's data
+  element, looked up.

@@ -123,6 +123,7 @@ const KINDS = {
   type: ["DTEL", "TTYP", "TABL", "DDLS", "DOMA", "CLAS", "INTF"],
   table: ["TABL", "DDLS"],
   func: ["FUNC"],
+  ddic: ["DTEL", "TABL", "TTYP", "DOMA", "DDLS"],
 };
 
 function dependency(reg, types, name) {
@@ -143,14 +144,52 @@ const BUILTIN = new Set(["STRING", "XSTRING", "I", "INT1", "INT2", "INT8", "C", 
   "DECFLOAT16", "DECFLOAT34", "UTCLONG", "ABAP_BOOL", "ANY", "DATA", "SIMPLE", "CLIKE", "CSEQUENCE", "XSEQUENCE",
   "NUMERIC", "DECFLOAT", "OBJECT", "INDEX", "TABLE"]);
 
+// What a CDS view and a dictionary object reach: the sources, joins and
+// associations of a view, the data element or structure of each table
+// field, the domain of a data element, the row type of a table type.
+// [kind, name, file] for each
+function ddicReferencesOf(obj) {
+  const out = [];
+  const add = (kind, name, file) => { if (name && file && !/^(ABAP\.|\$)/i.test(name)) out.push([kind, name.trim(), file]); };
+  try {
+    if (obj instanceof abaplint.Objects.DataDefinition) {
+      const file = obj.findSourceFile();
+      const data = obj.getParsedData() ?? (obj.listSources(), obj.getParsedData());
+      for (const r of [...(data?.sources ?? []), ...(data?.relations ?? []), ...(data?.associations ?? [])]) add("table", r.name, file);
+    } else if (obj instanceof abaplint.Objects.Table) {
+      const file = obj.getXMLFile();
+      for (const f of obj.getFields() ?? []) if (f.ROLLNAME) add("ddic", f.ROLLNAME, file);
+    } else if (obj instanceof abaplint.Objects.DataElement) {
+      add("ddic", obj.getDomainName(), obj.getXMLFile());
+    } else if (obj instanceof abaplint.Objects.TableType) {
+      add("ddic", obj.getRowType(), obj.getXMLFile());
+    }
+  } catch {
+    // a dictionary object abaplint cannot read is the language half's to report
+  }
+  return out;
+}
+
 function referencesOf(reg) {
   const found = [];
   let local = new Set();
   const push = (kind, name, file, token) => {
     if (!local.has(name.toUpperCase())) found.push({kind, name: name.toUpperCase(), file, row: token.getStart().getRow(), col: token.getStart().getCol()});
   };
+  // a reference from a file without tokens: the row is the first line that
+  // names it, which is where a reader would look
+  const pushAt = (kind, name, file) => {
+    const lines = file.getRaw().split("\n");
+    const at = lines.findIndex((l) => l.toUpperCase().includes(name.toUpperCase()));
+    found.push({kind, name: name.toUpperCase(), file: file.getFilename(), row: at + 1, col: 1});
+  };
   for (const obj of reg.getObjects()) {
-    if (!(obj instanceof abaplint.ABAPObject) || reg.isDependency(obj)) continue;
+    if (reg.isDependency(obj)) continue;
+    if (!(obj instanceof abaplint.ABAPObject)) {
+      local = new Set();
+      for (const [kind, name, file] of ddicReferencesOf(obj)) pushAt(kind, name, file);
+      continue;
+    }
     // a name the object declares itself (a local class named in FRIENDS
     // before its definition, a type abaplint could not derive) is not an API
     local = new Set();
