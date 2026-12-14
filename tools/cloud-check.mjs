@@ -15,6 +15,7 @@
 //
 // Usage: node tools/cloud-check.mjs <folder> [--list <release-info.json>]
 //          [--deps <path>]... [--namespace /ns/]... [--json]
+//        node tools/cloud-check.mjs --fetch-list
 // Exit: 0 clean (warnings allowed), 1 violations, 2 the check could not run.
 import {existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from "node:fs";
 import {basename, dirname, join, relative, resolve} from "node:path";
@@ -341,6 +342,18 @@ export async function loadList(root = ROOT, file) {
 }
 
 async function main(args) {
+  // --fetch-list: only make sure the pinned list is in the cache (CI does
+  // this before the suites, so that the pack test runs instead of skipping)
+  if (args.includes("--fetch-list")) {
+    try {
+      const list = await loadList(ROOT);
+      console.log(`cloud-check: the released-API list at ${LIST.commit.slice(0, 8)}, ${list.size} objects, in ${relative(ROOT, listCache())}`);
+      return 0;
+    } catch (e) {
+      console.error(`cloud-check: ${e.message}`);
+      return 2;
+    }
+  }
   const json = args.includes("--json");
   const at = args.indexOf("--list");
   const listFile = at >= 0 ? args[at + 1] : undefined;

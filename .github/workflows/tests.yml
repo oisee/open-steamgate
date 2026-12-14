@@ -304,6 +304,13 @@ jobs:
       # green one. `--report-skips` prints what did not execute and why, so
       # "passed" here and "passed" on a workstation are different claims
       # that say which they are.
+      # The released-API list cloud:check reads (Apache-2.0, pinned commit,
+      # docs/cloud-check.md) into .local/, so test/cloud-check.mjs measures
+      # the rap-flight pack instead of skipping. Not fatal: without it that
+      # one case skips and --report-skips says so.
+      - name: The released-API list for cloud:check
+        continue-on-error: true
+        run: node tools/cloud-check.mjs --fetch-list
       - name: The suites, shard ${{ matrix.shard }}/6
         run: node tools/osd-suites.mjs --report-skips --shard "${{ matrix.shard }}/6" --timings suite-results/timings.json --report suite-results/flaky.md
         env:
