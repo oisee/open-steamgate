@@ -93,6 +93,41 @@ describe("cloud-check: what is not ours is looked up", function () {
   });
 });
 
+describe("cloud-check: what a view and the dictionary reach", function () {
+  this.timeout(30000);
+  let findings;
+  before(() => { findings = check("test/fixtures/cloud-check/ddic", list); });
+
+  it("looks up a view's source and association targets", () => {
+    expect(findings.filter((f) => f.file === "zi_cloud_check_view.ddls.asddls").map((f) => [f.row, f.severity, f.object])).to.deep.equal([[4, "error", "OSD_DEMO_TABLE"]]);
+  });
+
+  it("looks up the data element of each table field", () => {
+    expect(findings.filter((f) => f.file === "zcloud_check_tab.tabl.xml").map((f) => [f.row, f.severity, f.object])).to.deep.equal([[22, "error", "OSD_DEMO_INTERNAL_DTEL"]]);
+  });
+
+  it("looks up a projection's base and its redirection targets", () => {
+    expect(findings.filter((f) => f.file === "zc_cloud_check_proj.ddls.asddls").map((f) => [f.row, f.object])).to.deep.equal([[4, "I_OSD_DEMO_HIDDEN_VIEW"], [7, "I_OSD_DEMO_HIDDEN_CHILD"]]);
+  });
+
+  it("looks up the class a table function is implemented by", () => {
+    expect(findings.filter((f) => f.file === "zi_cloud_check_tf.ddls.asddls").map((f) => [f.row, f.object])).to.deep.equal([[6, "CL_OSD_DEMO_TF"]]);
+  });
+
+  it("reports a view abaplint cannot parse as unchecked, not as clean", () => {
+    expect(findings.filter((f) => f.file === "zi_cloud_check_broken.ddls.asddls").map((f) => [f.severity, f.rule])).to.deep.equal([["unchecked", "ddic_unread"]]);
+  });
+
+  it("looks up an include, a check table, and passes a released class behind a reference field or data element", () => {
+    expect(findings.filter((f) => f.file === "zcloud_check_inc.tabl.xml").map((f) => [f.row, f.object])).to.deep.equal([[17, "OSD_DEMO_CHECK"], [23, "OSD_DEMO_INCLUDE"]]);
+    expect(findings.filter((f) => f.file === "zcloud_check_ref.dtel.xml")).to.deep.equal([]);
+  });
+
+  it("counts the released ones it passed", () => {
+    expect(findings.stats).to.include({references: 12, apis: 10, released: 5});
+  });
+});
+
 // The numbers docs/cloud-check.md gives, reproduced: SAP's public RAP
 // reference scenario as packs/rap-flight fetches it, against the pinned
 // list. Skipped, saying why, when either has not been fetched.
@@ -109,7 +144,7 @@ describe("cloud-check over the rap-flight pack", function () {
     const count = {};
     for (const f of findings) count[`${f.severity} ${f.rule}`] = (count[`${f.severity} ${f.rule}`] ?? 0) + 1;
     expect(count).to.deep.equal({"unchecked parser_error": 4, "unchecked check_syntax": 2, "unchecked cloud_types": 2});
-    expect(findings.stats).to.deep.equal({objects: 255, references: 707, apis: 28, released: 707, namespace: "^(Z|Y|LCL_|LTCL_|LIF_|TY_|\\/DMO\\/)"});
+    expect(findings.stats).to.deep.equal({objects: 255, references: 790, apis: 43, released: 790, namespace: "^(Z|Y|LCL_|LTCL_|LIF_|TY_|\\/DMO\\/)"});
   });
 });
 
@@ -127,7 +162,7 @@ describe("cloud-check: the list's cache", function () {
 
   it("keeps a download that parses", async () => {
     globalThis.fetch = async () => new Response(readFileSync("test/fixtures/cloud-check/release-info.json", "utf8"), {status: 200});
-    expect((await loadList(root)).size).to.equal(5);
+    expect((await loadList(root)).size).to.equal(6);
     expect(existsSync(listCache(root))).to.equal(true);
   });
 });
