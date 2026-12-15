@@ -42,7 +42,7 @@ import {runsAs} from "./osd-main.mjs";
 import {isBinaryFilename, listFiles, loadLibs, selectedModules, outputFiles, readAll} from "./osd-transpile.mjs";
 import {lowerDerived, readRapBindings} from "./rap/lower-derived.mjs";
 import {lowerNarrowSubmit} from "./osd-narrow-submit.mjs";
-import {fileKeys, key, objectOfFile, orderRegistry} from "./osd-warm-order.mjs";
+import {fileKeys, key, named, nameOf, objectOfFile, orderRegistry} from "./osd-warm-order.mjs";
 import {updateRegistry} from "./osd-warm-update.mjs";
 import {warmVerdict} from "./osd-hot.mjs";
 import {interfacesLines, interfacesOf} from "./osd-warm-interfaces.mjs";
@@ -439,7 +439,7 @@ export class WarmCompiler {
     this.hash = live;
     this.identity = {config: readFileSync(layout(root).config, "utf8"), transpiler, generators: generatorIdentity(root), layers: JSON.stringify(inputsOf(root, config))};
     this.amdpText = [...this.files.values()].filter((f) => AMDP.test(f.contents)).map((f) => f.contents).join("\n");
-    this.pending = new Set();
+    this.pending = new Map();
     // a file's text in the registry, where it differs from the last
     // generation's (an edit the transpiler refused)
     this.held = new Map();
@@ -502,7 +502,7 @@ export class WarmCompiler {
     if (!this.primed) return undefined;
     const obj = this.reg.getObject(type, name);
     if (obj === undefined) return undefined;
-    return [...this.#closure([obj])].map((o) => ({type: o.getType(), name: o.getName()}));
+    return [...this.#closure(named([obj])).values()];
   }
 
   // Who reads this object directly, from the reverse index the last build
@@ -513,7 +513,13 @@ export class WarmCompiler {
     if (!this.primed) return undefined;
     const obj = this.reg.getObject(type, name);
     if (obj === undefined) return undefined;
-    return [...(this.readers.get(key(obj)) ?? [])].map((o) => ({type: o.getType(), name: o.getName()}));
+    return [...(this.readers.get(key(obj))?.values() ?? [])];
+  }
+
+  // the objects of these names the registry holds; a name it no longer
+  // holds has nothing to parse, check or build
+  #objectsOf(names) {
+    return [...names.values()].map(({type, name}) => this.reg.getObject(type, name)).filter(Boolean);
   }
 
   // The issues the checked registry holds for these objects, with the line
@@ -544,7 +550,7 @@ export class WarmCompiler {
     const file = [...this.files.values()].find(f => basename(f.filename).toLowerCase() === name.toLowerCase() + ending);
     if (!file) throw new NotWarm("the check source is not in the live registry");
     const before = this.reg.getFileByName(file.filename);
-    const affected = [...this.#closure([object])];
+    const affected = this.#objectsOf(this.#closure(named([object])));
     try {
       this.reg.updateFile(new this.core.MemoryFile(file.filename, source));
       for (const o of affected) o.setDirty();
@@ -577,14 +583,15 @@ export class WarmCompiler {
     if (this.reads === undefined || only === undefined) {
       this.reads = new Map();
       this.readers = new Map();
-      this.unresolved = new Set();
+      this.unresolved = new Map();
     }
     const objects = only === undefined ? [...this.reg.getObjects()] : only;
     const ownerOf = fileKeys(this.reg);
     for (const o of objects) {
       if (!(o instanceof core.ABAPObject)) continue;
-      this.unresolved.delete(o);
-      for (const t of this.reads.get(key(o)) ?? []) this.readers.get(t)?.delete(o);
+      const self = key(o), ref = nameOf(o);
+      this.unresolved.delete(self);
+      for (const t of this.reads.get(self) ?? []) this.readers.get(t)?.delete(self);
       const reads = new Set();
       // INCLUDE is a dependency even when its body declares no identifier
       // the consumer references (for example, it only writes a literal).
@@ -592,39 +599,40 @@ export class WarmCompiler {
         if (!(statement.get() instanceof core.Statements.Include)) continue;
         const name = statement.findFirstExpression(core.Expressions.IncludeName)?.concatTokens();
         const included = name && this.reg.getObject("PROG", name);
-        if (included && included !== o) reads.add(key(included));
+        if (included && key(included) !== self) reads.add(key(included));
       }
       const top = new core.SyntaxLogic(this.reg, o).run().spaghetti?.getTop();
       const stack = top === undefined ? [] : [top];
       while (stack.length > 0) {
         const n = stack.pop();
         for (const r of n.getData().references) {
-          if (r.resolved === undefined) this.unresolved.add(o);
+          if (r.resolved === undefined) this.unresolved.set(self, ref);
           const t = ownerOf(r.resolved?.getFilename?.());
-          if (t !== undefined && t !== key(o)) reads.add(t);
+          if (t !== undefined && t !== self) reads.add(t);
         }
         stack.push(...n.getChildren());
       }
-      this.reads.set(key(o), reads);
+      this.reads.set(self, reads);
       for (const t of reads) {
-        if (!this.readers.has(t)) this.readers.set(t, new Set());
-        this.readers.get(t).add(o);
+        if (!this.readers.has(t)) this.readers.set(t, new Map());
+        this.readers.get(t).set(self, ref);
       }
     }
   }
 
-  #closure(objects) {
-    const set = new Set(objects);
-    const todo = [...objects];
+  // these objects and, transitively, their readers: key -> {type, name}
+  #closure(names) {
+    const found = new Map(names);
+    const todo = [...names.keys()];
     while (todo.length > 0) {
-      for (const r of this.readers.get(key(todo.pop())) ?? []) {
-        if (!set.has(r)) {
-          set.add(r);
-          todo.push(r);
+      for (const [k, ref] of this.readers.get(todo.pop()) ?? []) {
+        if (!found.has(k)) {
+          found.set(k, ref);
+          todo.push(k);
         }
       }
     }
-    return set;
+    return found;
   }
 
   // what changed on disk since the registry was last brought in line with it,
@@ -773,9 +781,9 @@ export class WarmCompiler {
         }
         this.digests = digests;
         this.actual = actual;
-        this.pending = new Set();
+        this.pending = new Map();
       };
-      const stale = this.#closure([...changed, ...this.pending]);
+      const stale = this.#closure(new Map([...named(changed), ...this.pending]));
       if (hash === from && stale.size === 0) {
         commit();
         settled = true;
@@ -791,24 +799,23 @@ export class WarmCompiler {
         const edit = edits.find(e => e.path === path);
         return located(path, edit ? {...f, contents: edit.after, sourceDigest: digests.get(path)} : f);
       });
-      const names = new Set([...stale].map(key));
       let output;
       try {
-        output = await new this.Transpiler({...this.settings, only: (o) => names.has(key(o))}).run(this.reg);
+        output = await new this.Transpiler({...this.settings, only: (o) => stale.has(key(o))}).run(this.reg);
       } catch (error) {
         // the registry holds the edit and the rest stays as it was, so the
         // next save sees this file as changed again and builds all of it
         this.pending = stale;
         error.check = true;
         error.output = String(error.message);
-        error.issues = this.#issuesOf([...stale]);
+        error.issues = this.#issuesOf(this.#objectsOf(stale));
         settled = true;
         throw error;
       }
       mark("transpile");
-      this.#index([...stale]);
+      this.#index(this.#objectsOf(stale));
       mark("index");
-      const closure = [...stale].map(o => ({type: o.getType(), name: o.getName()}));
+      const closure = [...stale.values()];
       const xrefRows = await rowsFromRegistry(this.reg, closure);
       mark("xref");
 

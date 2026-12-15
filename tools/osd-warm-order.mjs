@@ -1,7 +1,13 @@
 // Native cold insertion order, without reparsing the kept objects.
 
-// An object as the warm compiler's indexes name it: by type and name.
+// An object as the warm compiler's indexes name it: by type and name, never
+// the object itself, so the registry is its only holder and dropping the
+// registry frees it. The registry turns a name back into its object.
 export const key = o => `${o.getType()} ${o.getName()}`;
+// frozen: the indexes hand these out
+export const nameOf = o => Object.freeze({type: o.getType(), name: o.getName()});
+// objects by name: key -> {type, name}
+export const named = objects => new Map(objects.map(o => [key(o), nameOf(o)]));
 
 // The object holding a file, from the registry's own file index.
 export function objectOfFile(reg, filename) {

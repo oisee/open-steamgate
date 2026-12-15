@@ -8,7 +8,7 @@ import {generatorIdentity, hashOf, inputsOf, layout, liveHash, prepare, rootsWan
 import {assertToolchain} from "./osd-transpiler.mjs";
 import {checkRead, checkView} from "./osd-store-compile-view.mjs";
 import {outputFiles, readAll, isBinaryFilename} from "./osd-transpile.mjs";
-import {key, objectOfFile, orderRegistry} from "./osd-warm-order.mjs";
+import {key, named, objectOfFile, orderRegistry} from "./osd-warm-order.mjs";
 import {lowerDerived, readRapBindings} from "./rap/lower-derived.mjs";
 import {lowerNarrowSubmit} from "./osd-narrow-submit.mjs";
 import {TMP_FOLDER, TMP_AUTHORS} from "./osd-tmp.mjs";
@@ -65,7 +65,7 @@ export async function updateRegistry(c, activating, {viewOf, closure, index, rul
   // A missing target has no resolved edge in the old graph. On additions,
   // reparse every unresolved consumer and its readers before re-indexing.
   const unresolved = edits.some(e => !e.before) ? [...c.unresolved] : [];
-  const affectedKeys = new Set([...closure([...old, ...c.pending, ...unresolved])].map(key));
+  const affectedKeys = new Set(closure(new Map([...named(old), ...c.pending, ...unresolved])).keys());
   // Restore the native iterator while mutating object membership.
   delete c.reg.getObjects;
   for (const {path, before} of removed) if (!authorSidecar(path)) c.reg.removeFile(c.reg.getFileByName(before.filename));
@@ -95,7 +95,7 @@ export async function updateRegistry(c, activating, {viewOf, closure, index, rul
   c.files = files;
   c.actual = view.actual;
   c.digests = view.digests;
-  c.pending = new Set();
+  c.pending = new Map();
   c.held = new Map();
   c.hash = hash;
   c.config = config;

@@ -2,6 +2,9 @@ import {expect} from "chai";
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
+import {setImmediate as macrotask} from "node:timers/promises";
+import v8 from "node:v8";
+import vm from "node:vm";
 import {build} from "../tools/osd-build.mjs";
 import {WarmCompiler} from "../tools/osd-warm.mjs";
 import {UPDATE_LIMIT} from "../tools/osd-warm-update.mjs";
@@ -188,6 +191,18 @@ describe("kept registry after a cold publication", function () {
     }
     await build({root, generators: false, force: true, replace: true});
     for (const [i, name] of ["init.mjs", "_init.mjs"].entries()) expect(readFileSync(join(root, "output", name), "utf8")).to.equal(scripts[i]);
+  });
+
+  it("frees the registry's objects on drop()", async () => {
+    v8.setFlagsFromString("--expose-gc");
+    const gc = vm.runInNewContext("gc");
+    const refs = [...compiler.reg.getObjects()].map(o => new WeakRef(o));
+    expect(refs.length).to.be.greaterThan(1);
+    compiler.drop();
+    // a WeakRef keeps its target alive to the end of the job that made it
+    await macrotask();
+    gc();
+    expect(refs.map(r => r.deref()).filter(Boolean).map(o => `${o.getType()} ${o.getName()}`)).to.deep.equal([]);
   });
 
   it("refuses a delta above the bounded threshold", async () => {
