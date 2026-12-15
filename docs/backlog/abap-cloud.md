@@ -49,8 +49,11 @@ K.2  RAP managed BO and EML: what we already have, gaps named        [S]
      │  actions, draft (docs/rap-runtime.md R2..R11), EML through the
      │  transpiler (docs/rap-eml.md), the public flight reference
      │  scenario as a pack (docs/rap-flight-pack.md)
-     └─ the work here is the trial user's angle: which statements of the
-        learning path run, which are refused, and the refusal readable
+     ├─ the work here is the trial user's angle: which statements of the
+     │  learning path run, which are refused, and the refusal readable
+     └─ our SEGW code is not ABAP Cloud by nature (cloud:check on src/segw,
+        2026-12-14: built on /IWBEP/), so the Cloud route for a modelled
+        service is a RAP variant of the generator here, not a fix of SEGW
 
 K.3  OData V4                                                         [S]
      └─ see B.3 and docs/odata-v4.md (a V4 wire facade over the same
