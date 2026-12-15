@@ -1,5 +1,26 @@
 // Native cold insertion order, without reparsing the kept objects.
-const key = o => `${o.getType()} ${o.getName()}`;
+
+// An object as the warm compiler's indexes name it: by type and name.
+export const key = o => `${o.getType()} ${o.getName()}`;
+
+// The object holding a file, from the registry's own file index.
+export function objectOfFile(reg, filename) {
+  const file = filename === undefined ? undefined : reg.getFileByName(filename);
+  return file && reg.findObjectForFile(file);
+}
+
+// The key of the object holding a file, remembered for as long as the caller
+// keeps this function: one indexing pass looks the same files up many times.
+export function fileKeys(reg) {
+  const keys = new Map();
+  return (filename) => {
+    if (!keys.has(filename)) {
+      const object = objectOfFile(reg, filename);
+      keys.set(filename, object && key(object));
+    }
+    return keys.get(filename);
+  };
+}
 
 // The bases a DDIC view XML names, as the file states them: DD25V's VIEWNAME
 // for the view's own name, every DD26V TABNAME for what it reads (repeated

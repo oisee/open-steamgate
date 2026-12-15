@@ -42,7 +42,7 @@ import {runsAs} from "./osd-main.mjs";
 import {isBinaryFilename, listFiles, loadLibs, selectedModules, outputFiles, readAll} from "./osd-transpile.mjs";
 import {lowerDerived, readRapBindings} from "./rap/lower-derived.mjs";
 import {lowerNarrowSubmit} from "./osd-narrow-submit.mjs";
-import {orderRegistry} from "./osd-warm-order.mjs";
+import {fileKeys, key, objectOfFile, orderRegistry} from "./osd-warm-order.mjs";
 import {updateRegistry} from "./osd-warm-update.mjs";
 import {warmVerdict} from "./osd-hot.mjs";
 import {interfacesLines, interfacesOf} from "./osd-warm-interfaces.mjs";
@@ -189,7 +189,6 @@ export function importersOf(dir) {
 export {probe} from "./osd-warm-capabilities.mjs";
 import {probe} from "./osd-warm-capabilities.mjs";
 
-const key = (o) => o.getType() + " " + o.getName();
 const warmDiffers = (generationDir) => {
   try {
     return JSON.parse(readFileSync(`${generationDir}.warm.json`, "utf8")).differs !== undefined;
@@ -575,14 +574,13 @@ export class WarmCompiler {
   // who reads whom, from the scope references abaplint resolved
   #index(only) {
     const core = this.core;
-    if (this.owner === undefined || only === undefined) {
-      this.owner = new Map();
-      for (const o of this.reg.getObjects()) for (const f of o.getFiles()) this.owner.set(f.getFilename(), o);
+    if (this.reads === undefined || only === undefined) {
       this.reads = new Map();
       this.readers = new Map();
       this.unresolved = new Set();
     }
     const objects = only === undefined ? [...this.reg.getObjects()] : only;
+    const ownerOf = fileKeys(this.reg);
     for (const o of objects) {
       if (!(o instanceof core.ABAPObject)) continue;
       this.unresolved.delete(o);
@@ -602,8 +600,8 @@ export class WarmCompiler {
         const n = stack.pop();
         for (const r of n.getData().references) {
           if (r.resolved === undefined) this.unresolved.add(o);
-          const t = this.owner.get(r.resolved?.getFilename?.());
-          if (t !== undefined && t !== o) reads.add(key(t));
+          const t = ownerOf(r.resolved?.getFilename?.());
+          if (t !== undefined && t !== key(o)) reads.add(t);
         }
         stack.push(...n.getChildren());
       }
@@ -670,7 +668,7 @@ export class WarmCompiler {
       const ordered = new Map();
       for (const path of view.wanted) {
         const file = this.files.get(this.#logical(path, overlay));
-        const object = file && this.owner.get(file.filename);
+        const object = file && objectOfFile(this.reg, file.filename);
         if (object) ordered.set(key(object), object);
       }
       for (const object of this.reg.getObjects()) if (!ordered.has(key(object))) ordered.set(key(object), object);
@@ -759,7 +757,7 @@ export class WarmCompiler {
           this.reg.updateFile(new this.core.MemoryFile(file.filename, after));
           this.held.set(path, after);
         }
-        changed.push(this.owner.get(file.filename));
+        changed.push(objectOfFile(this.reg, file.filename));
       }
       // where each file is read from in this view: a promoted file from the
       // tree, an inactive one from its copy -- what its source map names,
