@@ -56,6 +56,8 @@ const EXPECT = {
   ZCL_GOGEN_T_DEREFC: "1/1/8/0/9z",
   // Unmeasured: ABAP keyword documentation, ->* as a statement target (#537).
   ZCL_GOGEN_T_DEREFW: "ab/2/[]/7",
+  // Unmeasured: ABAP keyword documentation, predicative method call (#991).
+  ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
   ZCL_GOGEN_T_NEWCALL: "42/10/2/6",
   // Unmeasured: ABAP keyword documentation, conversion rules; a generic value into int8, f, i, x and xstring (#995).
