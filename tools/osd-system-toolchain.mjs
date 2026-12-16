@@ -1,7 +1,8 @@
+import {fileURLToPath} from "node:url";
 import {devChildEnv} from './osd-env.mjs';
 import {execFileSync} from "node:child_process";
 const warned = new Set();
-const toolRoot = decodeURIComponent(new URL("../", import.meta.url).pathname);
+const toolRoot = fileURLToPath(new URL("../", import.meta.url));
 export function warnSystemToolchain(root, system, log = console.error) {
   const expected = system?.annotations?.["org.osd.osg.commit"];
   if (!expected) return;

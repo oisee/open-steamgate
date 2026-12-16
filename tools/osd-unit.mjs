@@ -18,7 +18,7 @@
 // gateway serves from. Which classes and methods exist comes from the
 // parse, not from the generated index, so a test that was written and not
 // yet transpiled is reported as such instead of silently missing.
-import {fileURLToPath} from "node:url";
+import {fileURLToPath, pathToFileURL} from "node:url";
 import {existsSync, readFileSync, realpathSync, rmSync} from "node:fs";
 import {unitCommand} from "./osd-host.mjs";
 // Detached unit/debug children can be launched from the serving runtime.
@@ -656,7 +656,8 @@ function deadline(promise, ms, name) {
 
 // abapGit writes a namespace as #, an import specifier needs it encoded
 function specifier(file) {
-  return "file://" + file.replaceAll("#", "%23");
+  // pathToFileURL encodes # (and %, ?, spaces) and writes C:\x as file:///C:/x
+  return pathToFileURL(file).href;
 }
 
 function includeOf(filename) {
