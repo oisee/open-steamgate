@@ -65,6 +65,45 @@ Each Output channel starts with a line explaining its contents:
 - **OSD: Jobs**: job summaries, or worker JSON events and diagnostics after
   the explicit **Show raw job log** action. **Show jobs** restores summaries.
 
+## AI assistants and MCP
+
+The extension has no MCP server of its own. The system speaks ADT, so an
+ADT MCP server reaches it. The one we test against it is
+[vsp](https://github.com/oisee/vibing-steampunk): CI creates, edits,
+activates and deletes classes, interfaces, programs, includes and CDS
+views through vsp's MCP tools on every push to `main`, nightly, and on
+every pull request that touches the ADT path (`docs/adt-lifecycle.md`).
+
+1. **osd: Start**, and read the port in **OSD running** (`osd.url`, 3030
+   for a system started outside VS Code).
+2. Point vsp at it. The user is free and any password is accepted. The
+   local system binds to localhost only, so do not open it to a network.
+   - **VS Code** (`.vscode/mcp.json`):
+
+     ```json
+     {
+       "servers": {
+         "osd": {
+           "type": "stdio",
+           "command": "vsp",
+           "args": ["--url", "http://localhost:3030", "--user", "OSD", "--password", "any", "--client", "001"]
+         }
+       }
+     }
+     ```
+
+   - **Claude Code**:
+     `claude mcp add osd -- vsp --url http://localhost:3030 --user OSD --password any --client 001`.
+3. Ask the assistant to read, write or activate an object. It is saved
+   through the same ADT routes ABAP-FS uses, so the editor sees the change.
+
+What does not work yet:
+- A port that changes between starts is not followed; update the URL.
+- There is no one-command `vsp osd up` (start, then register).
+- Only the tools CI exercises are measured: create, write, activate, read
+  back and delete. Other vsp tools may hit an ADT route the system does
+  not answer yet. If one fails, please open an issue with the tool name.
+
 ## ABAP values in the debugger
 
 When stopped on an ABAP line, Variables, Watch and hover show ABAP values:
