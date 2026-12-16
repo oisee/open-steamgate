@@ -6568,10 +6568,10 @@ const FUNCTIONS = {
   // when the result is not initial, like `m( ) IS NOT INITIAL` (ABAP keyword
   // documentation, predicative method call; #991). The predicate functions
   // (contains( ), matches( ) ...) are not method calls and stay refused here
-  if (pf && sources.length === 0 && !node.findDirectExpression(Expressions.CompareOperator)) {
-    const name = upper(pf.findDirectExpression(Expressions.MethodCall)?.findDirectExpression(Expressions.MethodName)?.concatTokens() ?? "");
-    const lone = pf.getChildren().length === 1;
-    if (lone && /^(CONTAINS|CONTAINS_ANY_OF|CONTAINS_ANY_NOT_OF|MATCHES)$/.test(name)) throw new Unsupported(`predicate function ${name.toLowerCase()}( ): ${node.concatTokens()}`);
+  const pfName = upper(pf?.findDirectExpression(Expressions.MethodCall)?.findDirectExpression(Expressions.MethodName)?.concatTokens() ?? "");
+  // a built-in predicate function (contains( ), matches( ) ...) is not a method call: left to the comparison below
+  const builtinPredicate = pf?.getChildren().length === 1 && /^(CONTAINS|CONTAINS_ANY_OF|CONTAINS_ANY_NOT_OF|MATCHES)$/.test(pfName);
+  if (pf && !builtinPredicate && sources.length === 0 && !node.findDirectExpression(Expressions.CompareOperator)) {
     const value = call(pf, ctx, false);
     /** @type {import("./ir.ts").Condition} */ const r = {c: "not", x: {c: "initial", x: value}};
     return not ? {c: "not", x: r} : r;
