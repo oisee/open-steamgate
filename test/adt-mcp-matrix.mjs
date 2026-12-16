@@ -1,6 +1,6 @@
 import {expect} from "chai";
 import {readFileSync} from "node:fs";
-import {argsFor, classesOf, EXPECTED, fixturesFor, verdict} from "../tools/adt-mcp-matrix.mjs";
+import {argsFor, classesOf, EXPECTED, fixturesFor, refusedLogon, verdict} from "../tools/adt-mcp-matrix.mjs";
 
 describe("adt-mcp-matrix: the pieces that decide a verdict", () => {
   it("reads vsp's tool classes off its test file", () => {
@@ -23,6 +23,11 @@ describe("adt-mcp-matrix: the pieces that decide a verdict", () => {
     const ok = {ok: true}, no = {ok: false};
     expect([verdict(ok, ok), verdict(no, ok), verdict(ok, no), verdict(no, no), verdict(ok, undefined), verdict(no, undefined)])
       .to.deep.equal(["pass", "gap", "osd-only", "unmeasured", "pass", "gap"]);
+  });
+
+  it("knows vsp's refused logon, which ends a run against the oracle", () => {
+    expect(refusedLogon("WriteSource failed: fetching CSRF token: authentication failed (401): check username/password")).to.equal(true);
+    expect(refusedLogon("ADT API error: status 404 at /sap/bc/adt/st05/trace")).to.equal(false);
   });
 
   it("keeps the expectation to verdicts: no answer text, nothing of the oracle's", () => {

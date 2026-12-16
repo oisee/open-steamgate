@@ -13,7 +13,7 @@ node tools/adt-mcp-matrix.mjs --osd http://127.0.0.1:3030                 # OSD 
 node tools/adt-mcp-matrix.mjs --osd http://127.0.0.1:3030 --oracle a4h \
   --oracle-url <url> --oracle-env .local/<user>.env                       # against an oracle
 node tools/adt-mcp-matrix.mjs ... --only GetSource,SearchObject            # some tools
-node tools/adt-mcp-matrix.mjs ... --update-expected                        # accept the result
+node tools/adt-mcp-matrix.mjs ... --update-expected --measured "<when, what>"  # accept the result
 ```
 
 - **The client** is vsp in expert mode (151 tools; `VSP` names the binary).
@@ -25,11 +25,12 @@ node tools/adt-mcp-matrix.mjs ... --update-expected                        # acc
   suffix (`ZCL_OSD_MX_nnnn`). If a side's fixtures fail, nothing is measured
   and the run exits 2. A run against a side whose fixtures failed would turn
   every refusal into a verdict.
-- **The oracle's logon** is the vsp entry of `.mcp.json` that names the
-  system. `--oracle-url` replaces its address and `--oracle-env` its password.
+- **The oracle's logon** is the vsp entry of `.mcp.json` (or of
+  `--mcp-config <file>`) that names the system. `--oracle-url` replaces its address and `--oracle-env` its password.
   One request checks the logon before vsp starts. A run that repeats a wrong
   password locks the user: it did on 2026-12-16, and the user had to be
-  unlocked by hand.
+  unlocked by hand. A refused logon later in the run (vsp's "authentication
+  failed (401)") stops it at once, cleanup included.
 - **The report** with the answers' text stays in `--out`
   (`.local/adt-mcp-matrix/`), because it holds the oracle's replies. Only the
   verdicts are tracked, in `test/fixtures/adt-mcp-matrix.expected.json`.

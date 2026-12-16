@@ -5,13 +5,13 @@
 //   node tools/adt-mcp-matrix.mjs --osd http://127.0.0.1:3030 [--oracle a4h]
 //        [--mcp-config <.mcp.json>] [--oracle-url <url>] [--oracle-env <file>] [--classes <readonly_classes_test.go>]
 //        [--only Tool,Tool] [--out <dir>]
-//        [--update-expected]
+//        [--update-expected [--measured <text>]]
 //
 // The client is vsp (VSP or vsp on PATH) in expert mode. The tool classes
 // (READ / MUTATE / EXECUTE) are vsp's own, from the test that fails on any
 // unclassified tool; without --classes the file is fetched from vsp's main.
 // Each side gets the same fixtures, created in $TMP through vsp and deleted
-// at the end: a class with a unit test and a program. Only READ tools run;
+// at the end: a class with a unit test, a program and an interface. Only READ tools run;
 // what a call wrote is never asserted, only whether each side answered.
 //
 // Verdicts, OSD against the oracle:
@@ -118,6 +118,10 @@ async function call(client, name, args, ms) {
   }
 }
 
+// vsp's words for a refused logon. One on the oracle ends the run: every
+// further call would repeat the logon and count towards locking the user.
+export const refusedLogon = (answer) => /authentication failed \(401\)|check username\/password/i.test(answer ?? "");
+
 export function verdict(osd, oracle) {
   if (!oracle) return osd.ok ? "pass" : "gap";
   if (osd.ok && oracle.ok) return "pass";
@@ -144,6 +148,7 @@ async function cleanup(client, fx, log) {
   for (const url of [fx.clsUrl, fx.progUrl, fx.intfUrl]) {
     const r = await call(client, "DeleteObject", {object_url: url}, 120000);
     log(`  cleanup ${url}: ${r.ok ? "deleted" : r.answer}`);
+    if (!r.ok && refusedLogon(r.answer)) { log("  cleanup stopped: the logon is refused"); return; }
   }
 }
 
@@ -181,7 +186,7 @@ async function oracleClient(system, file = join(ROOT, ".mcp.json"), url, extraEn
 
 async function main(argv) {
   const osdUrl = option(argv, "--osd");
-  if (!osdUrl) { console.error("usage: node tools/adt-mcp-matrix.mjs --osd <url> [--oracle <vsp system>] [--classes <file>] [--only A,B] [--out <dir>] [--update-expected]"); return 2; }
+  if (!osdUrl) { console.error("usage: node tools/adt-mcp-matrix.mjs --osd <url> [--oracle <vsp system>] [--classes <file>] [--only A,B] [--out <dir>] [--update-expected [--measured <text>]]"); return 2; }
   const oracleName = option(argv, "--oracle");
   const out = resolve(option(argv, "--out", join(ROOT, ".local/adt-mcp-matrix")));
   mkdirSync(out, {recursive: true});
@@ -210,19 +215,27 @@ async function main(argv) {
     return 2;
   }
   const rows = [];
+  let refused = false;
   try {
     for (const tool of read) {
       const {args, missing} = argsFor(tool, fx);
       if (missing) { rows.push({tool: tool.name, verdict: "no-fixture", note: `no value for ${missing}`}); continue; }
       const osd = await call(sides.osd, tool.name, args, 120000);
       const oracle = sides.oracle ? await call(sides.oracle, tool.name, args, 120000) : undefined;
+      if (oracle && !oracle.ok && refusedLogon(oracle.answer)) { log(`adt-mcp-matrix: the oracle refused the logon at ${tool.name}; stopping, so as not to lock the user`); refused = true; break; }
       const v = verdict(osd, oracle);
       rows.push({tool: tool.name, verdict: v, osd, oracle});
       log(`  ${v.padEnd(10)} ${tool.name}${v === "gap" ? `: ${osd.answer}` : ""}`);
     }
   } finally {
-    for (const [side, client] of Object.entries(sides)) { log(`${side}:`); await cleanup(client, fx, log); await client.close(); }
+    for (const [side, client] of Object.entries(sides)) {
+      log(`${side}:`);
+      if (side === "oracle" && refused) log("  cleanup skipped: the logon is refused; the fixtures may be left on the oracle");
+      else await cleanup(client, fx, log);
+      await client.close();
+    }
   }
+  if (refused) return 2;
 
   const count = {};
   for (const r of rows) count[r.verdict] = (count[r.verdict] ?? 0) + 1;
@@ -239,15 +252,21 @@ async function main(argv) {
   const verdicts = Object.fromEntries(rows.map((r) => [r.tool, r.verdict]));
   if (argv.includes("--update-expected")) {
     if (!Object.values(ready).every(Boolean)) { log("adt-mcp-matrix: a side's fixtures failed; not writing the expectation"); return 2; }
-    writeFileSync(EXPECTED, JSON.stringify({client: "vsp", mode: "expert", oracle: oracleName ?? null, verdicts}, null, 1) + "\n");
+    // --only updates those tools and keeps the rest of the expectation
+    const before = existsSync(EXPECTED) ? JSON.parse(readFileSync(EXPECTED, "utf8")) : {verdicts: {}};
+    const measured = option(argv, "--measured") ?? before.measured ?? "";
+    const merged = only.size ? {...before.verdicts, ...verdicts} : verdicts;
+    writeFileSync(EXPECTED, JSON.stringify({client: "vsp", mode: "expert", oracle: oracleName ?? null, measured, verdicts: merged}, null, 1) + "\n");
     log(`adt-mcp-matrix: wrote ${EXPECTED}`);
     return 0;
   }
   if (existsSync(EXPECTED)) {
     const expected = JSON.parse(readFileSync(EXPECTED, "utf8")).verdicts;
-    const worse = Object.entries(expected).filter(([t, v]) => v === "pass" && verdicts[t] && verdicts[t] !== "pass");
+    // a tool that was pass and is missing from a full run is a regression too
+    // (renamed or reclassified by vsp); a run with --only judges its tools only
+    const worse = Object.entries(expected).filter(([t, v]) => v === "pass" && (verdicts[t] ? verdicts[t] !== "pass" : !only.size));
     const better = Object.entries(verdicts).filter(([t, v]) => v === "pass" && expected[t] && expected[t] !== "pass");
-    for (const [t] of worse) log(`  regression: ${t} was pass, now ${verdicts[t]}`);
+    for (const [t] of worse) log(`  regression: ${t} was pass, now ${verdicts[t] ?? "not run"}`);
     for (const [t] of better) log(`  now passes: ${t} (was ${expected[t]}); --update-expected to keep it`);
     return worse.length ? 1 : 0;
   }
