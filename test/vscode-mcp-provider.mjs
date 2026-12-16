@@ -68,18 +68,24 @@ describe("vscode: the MCP server the extension offers", () => {
       env: {ELECTRON_RUN_AS_NODE: "1"}, cwd: dir});
   });
 
-  it("lists osd mcp before vsp when both are there", () => {
+  it("lists osd mcp before vsp, once a start has made the home", () => {
+    let fired = 0;
     mkdirSync(join(dir, "tools"));
     writeFileSync(join(dir, "tools", "osd-mcp.mjs"), "");
     let provider;
     const vscode = {
       lm: {registerMcpServerDefinitionProvider: (id, p) => { provider = p; return {dispose() {}}; }},
       McpStdioServerDefinition: class { constructor(label, command, args, env) { Object.assign(this, {label, command, args, env}); } },
-      EventEmitter: class { constructor() { this.event = () => {}; } fire() {} dispose() {} },
+      EventEmitter: class { constructor() { this.event = () => {}; } fire() { fired++; } dispose() {} },
       Uri: {file: (p) => ({fsPath: p})},
       workspace: {getConfiguration: () => ({get: (k, f) => ({"mcp.vsp": join(dir, "vsp")})[k] ?? f}), onDidChangeConfiguration: () => ({dispose() {}})},
     };
-    registerMcpProvider(vscode, {subscriptions: [], globalStorageUri: {fsPath: dir}}, undefined, () => dir);
+    let home;
+    const servers = registerMcpProvider(vscode, {subscriptions: [], globalStorageUri: {fsPath: dir}}, undefined, () => home);
+    expect(provider.provideMcpServerDefinitions().map((d) => d.label)).to.deep.equal(["OSD (vsp)"]);
+    home = dir;                       // a start made the home
+    servers.refresh();
+    expect(fired).to.equal(1);
     expect(provider.provideMcpServerDefinitions().map((d) => d.label)).to.deep.equal(["OSD (system state)", "OSD (vsp)"]);
   });
 

@@ -83,7 +83,7 @@ agent two MCP servers, both pointed at `osd.url`:
 - **OSD (vsp)**, if vsp is installed (on `PATH`, or its path in
   `osd.mcp.vsp`), for the ABAP itself: read, write, activate, search.
 
- A start on another port
+A start on another port
 changes `osd.url`, and both servers follow it. vsp runs there with a home
 of its own, so a `~/.vsp.json` that names your real systems is not read.
 Turn it off with

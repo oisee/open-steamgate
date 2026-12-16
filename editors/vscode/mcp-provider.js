@@ -76,7 +76,7 @@ function vspEnvironment(home) {
  * older VS Code). Returns a disposable. */
 function registerMcpProvider(vscode, context, output, homeOf = () => undefined) {
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function" || typeof vscode.McpStdioServerDefinition !== "function") {
-    return {dispose() {}};
+    return {refresh() {}, dispose() {}};
   }
   const emitter = new vscode.EventEmitter();
   let warned = false;
@@ -109,10 +109,16 @@ function registerMcpProvider(vscode, context, output, homeOf = () => undefined) 
     },
   };
   const registration = vscode.lm.registerMcpServerDefinitionProvider(PROVIDER_ID, provider);
+  // the definitions depend on osd.url, osd.mcp.*, and the system's home,
+  // which a start, osd.home or another workspace folder can change without
+  // osd.url changing (a first start on 3030 materializes the home): each of
+  // them asks VS Code to ask again, and refresh() is the start's own hook
+  const refresh = () => { warned = false; emitter.fire(); };
   const onConfig = vscode.workspace.onDidChangeConfiguration((event) => {
-    if (event.affectsConfiguration("osd.url") || event.affectsConfiguration("osd.mcp")) { warned = false; emitter.fire(); }
+    if (event.affectsConfiguration("osd.url") || event.affectsConfiguration("osd.mcp") || event.affectsConfiguration("osd.home")) refresh();
   });
-  const disposable = {dispose: () => { registration.dispose(); onConfig.dispose(); emitter.dispose(); }};
+  const onFolders = vscode.workspace.onDidChangeWorkspaceFolders?.(refresh);
+  const disposable = {refresh, dispose: () => { registration.dispose(); onConfig.dispose(); onFolders?.dispose(); emitter.dispose(); }};
   context?.subscriptions?.push(disposable);
   return disposable;
 }

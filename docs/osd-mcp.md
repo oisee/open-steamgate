@@ -16,7 +16,10 @@ claude mcp add osd-state -- osd mcp --url http://127.0.0.1:3030
 
 The VS Code extension registers it by itself as **OSD (system state)**,
 beside vsp (`editors/vscode/mcp-provider.js`), run by the editor's own
-runtime from the system's home.
+runtime from the system's home, once that home exists (the first start
+makes it; the list is offered again after every start). VS Code asks
+before it starts an MCP server, and the script that runs is the home's
+own `tools/osd-mcp.mjs`: a home is trusted code, as it is for a start.
 
 Without `--url` it uses `OSD_URL`, then `http://127.0.0.1:$STG_PORT`, then
 port 3030.
