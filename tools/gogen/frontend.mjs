@@ -1757,7 +1757,8 @@ function compiledFunctionCall(node, ctx, text, name) {
       if (refInto.type.k !== "dref") throw new Unsupported(`LOOP ... REFERENCE INTO a ${refInto.type.k}`);
       if (refInto.type.to !== undefined && refInto.type.to.k !== "data" && !sameType(refInto.type.to, table.type.row)) throw new Unsupported(`LOOP ... REFERENCE INTO a reference to another type than the row: ${text}`);
       into = refInto;
-      if (table.type.row.k === "struct") { /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = table.type; tableType.stable = true; }
+      if (table.type.row.k === "struct") {
+        /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = table.type; tableType.stable = true; }
     } else if (/\bASSIGNING\b/i.test(lt.concatTokens())) {
       const nm = /<[\w]+>/.exec(lt.concatTokens())?.[0];
       if (nm === undefined || !ctx.fieldSymbols.has(upper(nm))) throw new Unsupported(`LOOP ASSIGNING ${lt.concatTokens()}`);

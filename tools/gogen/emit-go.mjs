@@ -360,7 +360,6 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     // @ts-expect-error -- abapiti form pending
     const base = (v.e === "row" || v.e === "row_key") ? v.base?.type : undefined;
     if (base?.stable && base.row?.go) STABLE_ROWS.add(base.row.go);
-    // @ts-expect-error -- abapiti form pending
     for (const child of irChildren(v)) collectStable(child);
   };
   for (const cls of /** @type {readonly import("./emit-go-types.ts").Class[]} */ (program.classes ?? program)) for (const method of cls.methods ?? []) collectStable(method.body);
