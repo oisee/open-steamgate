@@ -351,7 +351,8 @@ function whereItem(w, row, ctx) {
     ctx.lrow = saved;
   }
 }
-const moved = (e, ctx) => (composite(e.type) && (isPlace(e) || e.e === "const") ? `abap.copy(${expr(e, ctx)})` : expr(e, ctx));
+// a keyed row (row_key) is read out of its table too, so it is copied as a row is (critic round 1 on #1048)
+const moved = (e, ctx) => (composite(e.type) && (isPlace(e) || e.e === "row_key" || e.e === "const") ? `abap.copy(${expr(e, ctx)})` : expr(e, ctx));
 const boundRow = (table, tb, index) => ["data", "struct"].includes(table.row.k) ? `${tb}[${index}]` : `abap.bindRow(() => ${tb}, ${index})`;
 const rowRef = (table, tb, index) => table.row.k === "struct" ? `abap.cell(${tb}[${index}], ${desc(table.row)}, ${tb})` : `abap.rowCell(() => ${tb}, ${index}, ${desc(table.row)})`;
 

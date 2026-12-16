@@ -1757,7 +1757,8 @@ function compiledFunctionCall(node, ctx, text, name) {
       if (refInto.type.k !== "dref") throw new Unsupported(`LOOP ... REFERENCE INTO a ${refInto.type.k}`);
       if (refInto.type.to !== undefined && refInto.type.to.k !== "data" && !sameType(refInto.type.to, table.type.row)) throw new Unsupported(`LOOP ... REFERENCE INTO a reference to another type than the row: ${text}`);
       into = refInto;
-      if (table.type.row.k === "struct") { /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = table.type; tableType.stable = true; }
+      if (table.type.row.k === "struct") {
+        /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = table.type; tableType.stable = true; }
     } else if (/\bASSIGNING\b/i.test(lt.concatTokens())) {
       const nm = /<[\w]+>/.exec(lt.concatTokens())?.[0];
       if (nm === undefined || !ctx.fieldSymbols.has(upper(nm))) throw new Unsupported(`LOOP ASSIGNING ${lt.concatTokens()}`);
@@ -5642,7 +5643,15 @@ function eventInfo(ctx, owner, evName) {
     for (const line of body?.getChildren() ?? []) {
       if (!isExpr(line, Expressions.ValueBodyLine)) throw new Unsupported(`VALUE for a table with ${line.concatTokens().slice(0, 30)}`);
       const inner = line.getChildren().filter((c) => !isTok(c));
-      if (to.row.k === "struct") rows.push(valueBody(line, to.row, ctx, text));
+      // ( dobj ): a whole structured row given as one data object, e.g. a
+      // table expression VALUE ty( ( rows[ 2 ] ) ) (#1010); it is copied in
+      if (to.row.k === "struct" && inner.length === 1 && isExpr(inner[0], Expressions.Source)) {
+        const whole = source(inner[0], ctx, to.row);
+        // a COND / SWITCH may hand a place through without a copy on either
+        // host (critic round 1 on #1048): refused rather than aliased
+        if (whole.e === "cond") throw new Unsupported(`VALUE table line given as COND / SWITCH: ${line.concatTokens().slice(0, 40)}`);
+        rows.push(sameType(whole.type, to.row) ? whole : convert(whole, to.row));
+      } else if (to.row.k === "struct") rows.push(valueBody(line, to.row, ctx, text));
       else if (inner.length === 1 && isExpr(inner[0], Expressions.Source)) rows.push(convert(source(inner[0], ctx, to.row), to.row));
       else throw new Unsupported(`VALUE table line ${line.concatTokens().slice(0, 30)}`);
     }
