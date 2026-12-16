@@ -93,7 +93,7 @@ A start on another port
 changes `osd.url`, and both servers follow it. vsp runs there with a home
 of its own, so a `~/.vsp.json` that names your real systems is not read.
 Turn it off with
-`osd.mcp.enabled`. 
+`osd.mcp.enabled`.
 
 **Claude Code** and other clients outside VS Code are told by hand. The user
 is free and any password is accepted. The local system binds to localhost

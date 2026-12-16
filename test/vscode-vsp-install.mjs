@@ -37,6 +37,8 @@ describe("vscode: the vsp the extension installs", () => {
     expect(v.chooseVsp({storageDir: dir, findOnPath, version: () => [2, 61, 0]})).to.deep.equal({missing: "too old", found: old, version: "v2.61.0"});
     expect(v.chooseVsp({storageDir: dir, findOnPath, version: () => [9, 0, 0]})).to.deep.equal({command: old, source: "path"});
     expect(v.chooseVsp({storageDir: dir, findOnPath: () => undefined})).to.deep.equal({missing: "absent"});
+    expect(v.chooseVsp({storageDir: dir, findOnPath, version: () => undefined})).to.deep.equal({missing: "no version", found: old});
+    expect(v.chooseVsp({storageDir: dir, findOnPath, version: () => "pending"})).to.deep.equal({pending: true, found: old});
     const own = v.installedPath(dir);
     require("node:fs").mkdirSync(join(own, ".."), {recursive: true});
     writeFileSync(own, "");
@@ -67,6 +69,26 @@ describe("vscode: the vsp the extension installs", () => {
       expect(readFileSync(target, "utf8")).to.equal(bytes.toString());
       if (process.platform !== "win32") expect(statSync(target).mode & 0o111).to.not.equal(0);
     } finally { asset.sha256 = saved; }
+  });
+
+  it("asks --version without blocking, and says when it knows", async () => {
+    const fake = join(dir, "vsp-fake");
+    writeFileSync(fake, "#!/bin/sh\necho vsp version v2.62.1-3-gabc\n");
+    chmodSync(fake, 0o755);
+    if (process.platform === "win32") return;
+    let known;
+    const done = new Promise((resolve) => { known = resolve; });
+    expect(v.versionOf(fake, known)).to.equal("pending");
+    await done;
+    expect(v.versionOf(fake)).to.deep.equal([2, 62, 1]);
+  });
+
+  it("does not download again what is installed", async () => {
+    const own = v.installedPath(dir, "linux");
+    require("node:fs").mkdirSync(join(own, ".."), {recursive: true});
+    writeFileSync(own, "x");
+    const target = await v.installVsp(dir, {platform: "linux", arch: "x64", fetchImpl: async () => { throw Error("no download expected"); }});
+    expect(target).to.equal(own);
   });
 
   it("refuses a platform the release has no binary for", async () => {

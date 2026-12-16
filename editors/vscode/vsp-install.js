@@ -16,7 +16,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const {execFileSync} = require("node:child_process");
+const {execFile} = require("node:child_process");
 
 const RELEASE = require("./vsp-release.json");
 
@@ -43,45 +43,63 @@ function installedPath(storageDir, platform = process.platform) {
 }
 
 const versionCache = new Map();
-/** The version a vsp binary reports, cached per path and mtime. */
-function versionOf(binary) {
+/** The version a vsp binary reports, cached per path and mtime; "pending"
+ * while the first `--version` runs. Never blocks: the provider is called on
+ * the extension host's thread, and a vsp that hangs must not hang it.
+ * `onKnown` is called once the answer is in. */
+function versionOf(binary, onKnown = () => {}) {
   let stat;
   try { stat = fs.statSync(binary); } catch { return undefined; }
   const key = `${binary}:${stat.mtimeMs}`;
   if (versionCache.has(key)) return versionCache.get(key);
-  let version;
-  try { version = parseVersion(execFileSync(binary, ["--version"], {encoding: "utf8", timeout: 10000, stdio: ["ignore", "pipe", "pipe"]})); } catch { version = undefined; }
-  versionCache.set(key, version);
-  return version;
+  versionCache.set(key, "pending");
+  execFile(binary, ["--version"], {encoding: "utf8", timeout: 5000}, (error, stdout) => {
+    versionCache.set(key, error ? undefined : parseVersion(stdout) ?? undefined);
+    onKnown();
+  });
+  return "pending";
 }
 
-/** Which vsp to run: {command, source} or {missing: "absent" | "too old", found}. */
-function chooseVsp({configured, storageDir, findOnPath, platform = process.platform, version = versionOf}) {
+/** Which vsp to run: {command, source}, {pending} while a PATH vsp's version
+ * is being asked, or {missing: "absent" | "too old" | "no version", found}. */
+function chooseVsp({configured, storageDir, findOnPath, platform = process.platform, version = versionOf, onKnown}) {
   if (configured) return {command: configured, source: "setting"};
   const own = storageDir && installedPath(storageDir, platform);
   if (own && fs.existsSync(own)) return {command: own, source: "installed"};
   const onPath = findOnPath?.("vsp");
   if (!onPath) return {missing: "absent"};
-  const v = version(onPath);
+  const v = version(onPath, onKnown);
+  if (v === "pending") return {pending: true, found: onPath};
   if (v && atLeast(v, parseVersion(RELEASE.tag))) return {command: onPath, source: "path"};
-  return {missing: "too old", found: onPath, version: v ? `v${v.join(".")}` : "unknown"};
+  // a source build without a version stamp says "dev": not provably the pin
+  if (!v) return {missing: "no version", found: onPath};
+  return {missing: "too old", found: onPath, version: `v${v.join(".")}`};
 }
 
 /** Download the platform's binary, check its hash, put it in place. */
-async function installVsp(storageDir, {fetchImpl = fetch, platform = process.platform, arch = process.arch} = {}) {
+async function installVsp(storageDir, {fetchImpl = fetch, platform = process.platform, arch = process.arch, timeoutMs = 600000} = {}) {
   const asset = assetFor(platform, arch);
   if (!asset) throw new Error(`vsp ${RELEASE.tag} has no binary for ${platform}-${arch}`);
+  const target = installedPath(storageDir, platform);
+  // already there: a running vsp.exe cannot be replaced on Windows anyway
+  if (fs.existsSync(target)) return target;
   const url = `https://github.com/${RELEASE.repository}/releases/download/${RELEASE.tag}/${asset.name}`;
-  const response = await fetchImpl(url, {redirect: "follow"});
+  const response = await fetchImpl(url, {redirect: "follow", signal: AbortSignal.timeout(timeoutMs)});
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
   if (sha256 !== asset.sha256) throw new Error(`${asset.name}: sha256 ${sha256}, expected ${asset.sha256}; not installed`);
-  const target = installedPath(storageDir, platform);
   fs.mkdirSync(path.dirname(target), {recursive: true});
   const partial = `${target}.partial-${process.pid}`;
-  fs.writeFileSync(partial, bytes, {mode: 0o755});
-  fs.renameSync(partial, target);
+  try {
+    fs.writeFileSync(partial, bytes, {mode: 0o755});
+    fs.renameSync(partial, target);
+  } catch (error) {
+    try { fs.rmSync(partial, {force: true}); } catch { /* nothing left to do */ }
+    // another window put it there first
+    if (fs.existsSync(target)) return target;
+    throw error;
+  }
   return target;
 }
 

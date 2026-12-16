@@ -80,14 +80,21 @@ function vspOffer(vscode, context, output, vspInstall, storageDir, done) {
   const declinedKey = "osd.mcp.vspDeclined";
   let asked = false, running;
   const install = async () => {
-    if (!storageDir) return;
+    if (!storageDir) { void vscode.window.showWarningMessage("osd: this window has no extension storage to install vsp into."); return; }
     if (running) return running;
     const asset = vspInstall.assetFor();
     if (!asset) { void vscode.window.showWarningMessage(`osd: vsp ${RELEASE.tag} has no binary for ${process.platform}-${process.arch}.`); return; }
     running = Promise.resolve(vscode.window.withProgress
       ? vscode.window.withProgress({location: vscode.ProgressLocation?.Notification ?? 15, title: `osd: downloading vsp ${RELEASE.tag} (${Math.round(asset.size / 1e6)} MB)`}, () => vspInstall.installVsp(storageDir))
       : vspInstall.installVsp(storageDir))
-      .then((target) => { output?.appendLine(`osd mcp: vsp ${RELEASE.tag} installed at ${target} (sha256 checked)`); void vscode.window.showInformationMessage(`osd: vsp ${RELEASE.tag} is installed; VS Code's agent now has "OSD (vsp)".`); done(); })
+      .then((target) => {
+        output?.appendLine(`osd mcp: vsp ${RELEASE.tag} at ${target} (sha256 checked)`);
+        const own = vscode.workspace?.getConfiguration?.("osd")?.get?.("mcp.vsp", "");
+        void vscode.window.showInformationMessage(own
+          ? `osd: vsp ${RELEASE.tag} is installed, but osd.mcp.vsp ("${own}") names another vsp, and the setting wins. Clear it to use this one.`
+          : `osd: vsp ${RELEASE.tag} is installed; VS Code's agent now has "OSD (vsp)".`);
+        done();
+      })
       .catch((error) => { output?.appendLine(`osd mcp: vsp install failed: ${error.message}`); void vscode.window.showErrorMessage(`osd: vsp could not be installed: ${error.message}`); })
       .finally(() => { running = undefined; });
     return running;
@@ -101,7 +108,9 @@ function vspOffer(vscode, context, output, vspInstall, storageDir, done) {
       asked = true;
       const why = choice.missing === "too old"
         ? `The vsp on PATH (${choice.version}) is older than ${RELEASE.tag}, the version tested against this system.`
-        : `VS Code's agent reaches the system's ABAP through vsp, which is not installed.`;
+        : choice.missing === "no version"
+          ? `The vsp on PATH reports no version, so it may not be ${RELEASE.tag}, the version tested against this system (set osd.mcp.vsp to use it anyway).`
+          : `VS Code's agent reaches the system's ABAP through vsp, which is not installed.`;
       void Promise.resolve(vscode.window.showInformationMessage(`osd: ${why} Download vsp ${RELEASE.tag} from GitHub (checked by its sha256)?`, "Install", "Not now", "Don't ask again"))
         .then((answer) => {
           if (answer === "Install") return install();
@@ -114,14 +123,17 @@ function vspOffer(vscode, context, output, vspInstall, storageDir, done) {
 /** Register the provider (a no-op where the API is absent: vscode.dev, an
  * older VS Code). Returns a disposable. */
 function registerMcpProvider(vscode, context, output, homeOf = () => undefined) {
+  const vspInstall = require("./vsp-install.js");
+  const storageDir = context?.globalStorageUri?.fsPath;
+  let refresh = () => {};
+  // the command exists wherever the extension runs; the servers only where
+  // VS Code has the MCP API
+  const offer = vspOffer(vscode, context, output, vspInstall, storageDir, () => refresh());
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function" || typeof vscode.McpStdioServerDefinition !== "function") {
     return {refresh() {}, dispose() {}};
   }
   const emitter = new vscode.EventEmitter();
   let warned = false;
-  const vspInstall = require("./vsp-install.js");
-  const storageDir = context?.globalStorageUri?.fsPath;
-  const offer = vspOffer(vscode, context, output, vspInstall, storageDir, () => refresh());
   const provider = {
     onDidChangeMcpServerDefinitions: emitter.event,
     provideMcpServerDefinitions() {
@@ -143,7 +155,8 @@ function registerMcpProvider(vscode, context, output, homeOf = () => undefined) 
         if (!warned) { warned = true; output?.appendLine(`osd mcp: osd.mcp.vsp is "${asked}", which is not an executable file or a command on PATH`); }
         return servers;
       }
-      const choice = vspInstall.chooseVsp({configured, storageDir, findOnPath: (c) => findExecutable(c)});
+      const choice = vspInstall.chooseVsp({configured, storageDir, findOnPath: (c) => findExecutable(c), onKnown: () => refresh()});
+      if (choice.pending) return servers;          // asked again when --version answers
       if (choice.missing) { offer.maybe(choice); return servers; }
       const def = vspDefinition({url, command: choice.command});
       const vspHome = path.join(context?.globalStorageUri?.fsPath ?? require("node:os").tmpdir(), "vsp-home");
@@ -158,7 +171,7 @@ function registerMcpProvider(vscode, context, output, homeOf = () => undefined) 
   // which a start, osd.home or another workspace folder can change without
   // osd.url changing (a first start on 3030 materializes the home): each of
   // them asks VS Code to ask again, and refresh() is the start's own hook
-  const refresh = () => { warned = false; emitter.fire(); };
+  refresh = () => { warned = false; emitter.fire(); };
   const onConfig = vscode.workspace.onDidChangeConfiguration((event) => {
     if (event.affectsConfiguration("osd.url") || event.affectsConfiguration("osd.mcp") || event.affectsConfiguration("osd.home")) refresh();
   });
