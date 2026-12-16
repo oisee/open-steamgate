@@ -12,6 +12,7 @@
 //   osd protocols     built-in DIAG 32nn and RFC-to-ADT 33nn listeners
 //   osd compiler --stdio  compiler-provider NDJSON sidecar
 //   osd ready         one-shot readiness check for launchers
+//   osd mcp           an MCP server (stdio) for the system's own state
 //
 // Two things a binary has to do that a checkout gets for free. First, code
 // generated after the binary was built imports "@abaplint/runtime" by name
@@ -261,6 +262,11 @@ switch (mode) {
     process.argv = [process.argv[0], "osd-protocols", ...rest];
     const {main} = await import("../tools/protocols/server.mjs");
     await main();
+    break;
+  }
+  case "mcp": {
+    const {main} = await import("../tools/osd-mcp.mjs");
+    process.exitCode = await main(rest);
     break;
   }
   case "ready": {

@@ -1,6 +1,7 @@
 {
   "files": [
     "test/adt-mcp-matrix.mjs",
+    "test/osd-mcp.mjs",
     "test/anormalies-ids.mjs",
     "test/abap-types.mjs",
     "test/narrow-submit.mjs",

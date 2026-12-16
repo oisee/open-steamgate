@@ -1,0 +1,41 @@
+# `osd mcp`: the system's own state over MCP
+
+The system answers ADT, so an ADT MCP client such as
+[vsp](https://github.com/oisee/vibing-steampunk) reads, writes and activates
+its ABAP (`docs/adt-mcp-matrix.md` measures how much of vsp works). ADT has
+no route for the questions an agent asks about OSD itself: is it up, what
+generation does it serve, why did that request end in a 500, does a route
+exist at all. `osd mcp` answers those and nothing else. It does not repeat a
+single ADT tool.
+
+```sh
+osd mcp [--url http://127.0.0.1:3030]          # the binary
+node tools/osd-mcp.mjs [--url ...]               # a checkout
+claude mcp add osd-state -- osd mcp --url http://127.0.0.1:3030
+```
+
+Without `--url` it uses `OSD_URL`, then `http://127.0.0.1:$STG_PORT`, then
+port 3030.
+
+| tool | door | answers |
+|---|---|---|
+| `osd_status` | `GET /osd/serving` | ready or not, the serving generation, the work process, the warm compiler |
+| `osd_dumps` | `GET /osd/dumps` | the short dumps, newest first (`limit`, default 20) |
+| `osd_not_served` | `GET /osd/not-served` | requests nothing implemented, with counts: is it my code or a missing part of OSD |
+| `osd_sql` | `POST /osd/sql` | one SELECT against the system's database, at most 1000 rows; anything else is refused by the system |
+| `osd_classrun` | `POST /osd/classrun` | `IF_OO_ADT_CLASSRUN~MAIN` of an active class, and what it wrote to `OUT`. It runs code, and the only tool not marked read-only |
+
+Each tool is one request to the door. The answer is passed on as JSON
+text. A refusal from the system becomes a tool error with the system's own
+message, and a system that is not started is reported as such.
+
+No SDK: MCP over stdio is newline-delimited JSON-RPC, and the server needs
+four methods (`initialize`, `ping`, `tools/list`, `tools/call`).
+
+## Not yet
+
+- `osd_inactive` / `osd_promote`. Those doors exist only on the Go host
+  (OSGo) so far.
+- Registration by the VS Code extension beside vsp: the extension does not
+  carry the binary on `PATH`.
+- A transport other than stdio.
