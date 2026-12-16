@@ -1757,7 +1757,8 @@ function compiledFunctionCall(node, ctx, text, name) {
       if (refInto.type.k !== "dref") throw new Unsupported(`LOOP ... REFERENCE INTO a ${refInto.type.k}`);
       if (refInto.type.to !== undefined && refInto.type.to.k !== "data" && !sameType(refInto.type.to, table.type.row)) throw new Unsupported(`LOOP ... REFERENCE INTO a reference to another type than the row: ${text}`);
       into = refInto;
-      if (table.type.row.k === "struct") { /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = table.type; tableType.stable = true; }
+      if (table.type.row.k === "struct") {
+        /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = table.type; tableType.stable = true; }
     } else if (/\bASSIGNING\b/i.test(lt.concatTokens())) {
       const nm = /<[\w]+>/.exec(lt.concatTokens())?.[0];
       if (nm === undefined || !ctx.fieldSymbols.has(upper(nm))) throw new Unsupported(`LOOP ASSIGNING ${lt.concatTokens()}`);
@@ -1904,6 +1905,15 @@ function compiledFunctionCall(node, ctx, text, name) {
       const sc = ["CP", "NP", "CA", "NA", "CS", "NS", "CO", "CN"].includes(op) ? stringComparison(op, fx, source(kids[2], ctx, rowType)) : null;
       if (sc) { where.push({fx: {e: "bool", cond: sc, blank: "", type: C(1)}, op: "=", value: {e: "chars", value: "X", type: C(1)}, calc: S}); continue; }
       if (!["=", "<>", "<", "<=", ">", ">="].includes(op)) throw new Unsupported(`WHERE table_line operator ${op}`);
+      if (rowType.k === "ref") {
+        // a table of object references: table_line compares by identity (#831)
+        const vr = source(kids[2], ctx, rowType);
+        if ((op !== "=" && op !== "<>") || !["ref", "exc"].includes(vr.type.k)) throw new Unsupported(`WHERE table_line ${op} between a reference and a ${vr.type.k}`);
+        // abap.RefEq, as IF a = b: a typed nil inside an interface is initial,
+        // and unrelated static types compare false (critic round 1 on #1050)
+        where.push({fx: {e: "bool", cond: {c: "refeq", op, l: fx, r: vr}, blank: "", type: C(1)}, op: "=", value: {e: "chars", value: "X", type: C(1)}, calc: S});
+        continue;
+      }
       const v = source(kids[2], ctx, rowType);
       const calc = numeric(rowType) || numeric(v.type) ? whereCalc(rowType, v.type) : S;
       if (calc !== S && (charlike(rowType) || charlike(v.type))) throw new Unsupported("WHERE comparing characters with a number");
@@ -1934,6 +1944,17 @@ function compiledFunctionCall(node, ctx, text, name) {
     const sc = ["CP", "NP", "CA", "NA", "CS", "NS", "CO", "CN"].includes(op) ? stringComparison(op, fx ?? {e: "field", base: {e: "lrow", type: rowType}, name: f.name, type: f.type}, source(src, ctx, f.type)) : null;
     if (sc) { where.push({fx: {e: "bool", cond: sc, blank: "", type: C(1)}, op: "=", value: {e: "chars", value: "X", type: C(1)}, calc: S}); continue; }
     if (!["=", "<>", "<", "<=", ">", ">="].includes(op)) throw new Unsupported(`WHERE operator ${op}`);
+    // an object reference component compares by identity, unconverted
+    // (#1029, #831); data references stay refused (no identity in IR-JS)
+    if (f.type.k === "ref") {
+      const vr = source(src, ctx, f.type);
+      if ((op !== "=" && op !== "<>") || !["ref", "exc"].includes(vr.type.k)) throw new Unsupported(`WHERE ${op} between a reference and a ${vr.type.k}: ${text}`);
+      // abap.RefEq, as IF a = b (see table_line above)
+      const comp = fx ?? {e: "field", base: {e: "lrow", type: rowType}, name: f.name, type: f.type};
+      // @ts-expect-error -- abapiti form pending
+      where.push({fx: {e: "bool", cond: {c: "refeq", op, l: comp, r: vr}, blank: "", type: C(1)}, op: "=", value: {e: "chars", value: "X", type: C(1)}, calc: S});
+      continue;
+    }
     const v = source(src, ctx, f.type);
     const calc = numeric(f.type) || numeric(v.type) ? whereCalc(f.type, v.type) : S;
     if (calc !== S && (charlike(f.type) || charlike(v.type))) throw new Unsupported("WHERE comparing characters with a number");

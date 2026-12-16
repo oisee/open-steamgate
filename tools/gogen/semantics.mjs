@@ -62,6 +62,8 @@ const EXPECT = {
   ZCL_GOGEN_T_LOOPREFD: {Go: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row at zcl_gogen_t_looprefd.clas.abap:17", JS: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation"},
   // Unmeasured: ABAP keyword documentation, ->* as a statement target (#537).
   ZCL_GOGEN_T_DEREFW: "ab/2/[]/7",
+  // Unmeasured: ABAP keyword documentation, an object reference compared in WHERE / WITH KEY (#1029, #831).
+  ZCL_GOGEN_T_REFWHERE: "ac/bd/d/0b/2/02/1/n/B1",
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
