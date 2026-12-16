@@ -1,4 +1,5 @@
 // A report selection screen, lifted from the converter IR used by osabap.
+import {pathToFileURL} from "node:url";
 import {readFileSync, readdirSync} from "node:fs";
 import {basename, dirname, join, resolve} from "node:path";
 import {createRequire} from "node:module";
@@ -37,7 +38,7 @@ export async function reportModel(input) {
   if (!/\.prog\.abap$/i.test(report)) throw new Error(`${input}: expected a .prog.abap report`);
   const source = readFileSync(report, "utf8");
   const className = `ZCL_OSABAP_${program.replace(/^Z/, "")}`;
-  const {convertProgram} = await import(join(home, ".local", "lars", "open-abap-gui", "converter", "src", "api.mjs"));
+  const {convertProgram} = await import(pathToFileURL(join(home, ".local", "lars", "open-abap-gui", "converter", "src", "api.mjs")).href);
   const converted = await convertProgram({source, filename: report, mode: "strict", className, transactionCode: program});
   if (converted.supported !== true || converted.classSource === undefined) {
     throw new Error(`${report}: converter refused the report: ${JSON.stringify(converted.diagnostics)}`);

@@ -55,12 +55,18 @@ export function warmReadyTimeoutS(env = process.env) {
   return coldBuildTimeoutS(env);
 }
 
-export async function vspClient(url) {
+// opts (tools/adt-mcp-matrix.mjs): args replaces the OSD logon, e.g.
+// ["--system", "a4h"] for a configured system; home: true keeps the real
+// home so VSP finds that configuration; env is merged in; mode defaults to
+// focused; ceilingMs bounds every call.
+export async function vspClient(url, opts = {}) {
   // Empty cwd and an empty home prevent VSP from finding a workstation
   // connection/config; a developer's ~/.vsp.json pins a real system and its
   // identity check refuses the OSD logon before any call is made.
   const cwd = mkdtempSync(join(tmpdir(), "osd-lifecycle-vsp-"));
-  const child = spawn(process.env.VSP ?? "vsp", ["--url", url, "--user", "OSD", "--password", "any", "--client", "001", "--mode", "focused"], {cwd, env:{...process.env, HOME:cwd, USERPROFILE:cwd}, stdio:["pipe", "pipe", "pipe"]});
+  const logon = opts.args ?? ["--url", url, "--user", "OSD", "--password", "any", "--client", "001"];
+  const home = opts.home ? {} : {HOME:cwd, USERPROFILE:cwd};
+  const child = spawn(process.env.VSP ?? "vsp", [...logon, "--mode", opts.mode ?? "focused"], {cwd, env:{...process.env, ...home, ...(opts.env ?? {})}, stdio:["pipe", "pipe", "pipe"]});
   const pending = new Map();
   let serial = 0, exited = false;
   const rl = createInterface({input:child.stdout});
@@ -82,7 +88,7 @@ export async function vspClient(url) {
   // binding budget, so it rides above the widest params.timeout the lifecycle
   // sends (the DDLS budget) by a minute of readback slack. With the DDLS
   // budget at [240, 480] s this is 300-540 s.
-  const ceilingMs = Math.max(120000, (coldBuildTimeoutS() + 60) * 1000);
+  const ceilingMs = opts.ceilingMs ?? Math.max(120000, (coldBuildTimeoutS() + 60) * 1000);
   const rpc = (method, params) => new Promise((resolve, reject) => {
     const id = ++serial;
     const timer = setTimeout(() => { pending.delete(id); reject(Error(`${method} timed out`)); }, ceilingMs);
@@ -100,7 +106,7 @@ export async function vspClient(url) {
   try {
     await rpc("initialize", {protocolVersion:"2024-11-05", capabilities:{}, clientInfo:{name:"osd-lifecycle", version:"1"}});
     child.stdin.write(JSON.stringify({jsonrpc:"2.0", method:"notifications/initialized"}) + "\n");
-    return {close, tool:async (name, args) => {
+    return {close, list:async () => (await rpc("tools/list", {})).tools, raw:(name, args) => rpc("tools/call", {name, arguments:args}), tool:async (name, args) => {
       const r = await rpc("tools/call", {name, arguments:args});
       if (r.isError) throw Error(r.content?.map(b=>b.text ?? "").join("\n") ?? "VSP error");
       return r;

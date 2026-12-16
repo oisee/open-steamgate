@@ -65,6 +65,46 @@ Each Output channel starts with a line explaining its contents:
 - **OSD: Jobs**: job summaries, or worker JSON events and diagnostics after
   the explicit **Show raw job log** action. **Show jobs** restores summaries.
 
+## AI assistants and MCP
+
+The system speaks ADT, so an ADT MCP server reaches it. The one we test
+against it is [vsp](https://github.com/oisee/vibing-steampunk): CI creates,
+edits, activates and deletes classes, interfaces, programs, includes and CDS
+views through vsp's MCP tools on every push to `main`, nightly, and on every
+pull request that touches the ADT path (`docs/adt-lifecycle.md`); and every
+tool vsp classes as read-only is measured against a real system
+(`docs/adt-mcp-matrix.md`).
+
+**In VS Code there is nothing to configure.** With vsp installed (on `PATH`,
+or its path in `osd.mcp.vsp`), the extension offers VS Code's agent an MCP
+server called **OSD (vsp)**, pointed at `osd.url`. A start on another port
+changes `osd.url`, and the server follows it. vsp runs there with a home
+of its own, so a `~/.vsp.json` that names your real systems is not read.
+Turn it off with
+`osd.mcp.enabled`. vsp itself is not bundled; get it from its releases.
+
+**Claude Code** and other clients outside VS Code are told by hand. The user
+is free and any password is accepted. The local system binds to localhost
+only, so do not open it to a network.
+
+`claude mcp add osd -- vsp --url http://localhost:3030 --user OSD --password any --client 001`
+
+(3030 is the port of a system started outside VS Code; one started by the
+extension shows its port in **OSD running**.)
+
+Then ask the assistant to read, write or activate an object. It is saved
+through the same ADT routes ABAP-FS uses, so the editor sees the change.
+
+What does not work yet:
+- There is no one-command `vsp osd up` (start, then register) for clients
+  outside VS Code.
+- 16 of vsp's read-only tools reach an ADT route the system does not answer
+  yet: code completion, go to definition, where-used and the call graphs on
+  it, ATC, API release state, the pretty printer, traces, the UI5
+  repository. Three more need vsp's own server part on the system
+  (`docs/adt-mcp-matrix.md` has the list). If another tool fails, please
+  open an issue with the tool name.
+
 ## ABAP values in the debugger
 
 When stopped on an ABAP line, Variables, Watch and hover show ABAP values:

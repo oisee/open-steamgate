@@ -1,4 +1,5 @@
 // Compare one .http GET against two immutable local generations.
+import {pathToFileURL} from "node:url";
 import {spawn} from "node:child_process";
 import {serveCommand} from "./osd-host.mjs";
 import {request as httpRequest} from "node:http";
@@ -144,7 +145,7 @@ export async function runReference(file, before, after, {root = process.cwd()} =
   }
   return {code: differences.length ? 1 : 0, differences};
 }
-if (import.meta.url === new URL("file://" + resolve(process.argv[1] ?? "")).href) {
+if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
   const [file, before, after] = process.argv.slice(2);
   try {
     if (!file || !before || !after) fail("usage: node tools/osd-reference-generation.mjs <file.http> <before-hash> <after-hash>");
