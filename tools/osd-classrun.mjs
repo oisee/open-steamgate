@@ -20,6 +20,7 @@
 // is recorded exactly like a runtime dump (tools/osd-dumps.mjs), not
 // swallowed: the console output already written survives the rollback
 // because it lives in the OUT object's own memory, not in a row.
+import {pathToFileURL} from "node:url";
 import {join} from "node:path";
 import {existsSync} from "node:fs";
 import {dialogStep} from "./osd-dialog-step.mjs";
@@ -57,7 +58,8 @@ export class NotTranspiled extends Error {
 // abapGit writes a namespace as #, an import specifier needs it encoded --
 // the same rule tools/osd-unit.mjs applies to a test class's own module
 function specifier(file) {
-  return "file://" + file.replaceAll("#", "%23");
+  // pathToFileURL encodes # (and %, ?, spaces) and writes C:\x as file:///C:/x
+  return pathToFileURL(file).href;
 }
 
 // Retry a transient missing file just after a build. The module import
