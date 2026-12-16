@@ -61,7 +61,10 @@ export function libraryPath(root, folder, env, release = false) {
   let actual = "missing";
   try {
     const top = execFileSync("git", ["rev-parse", "--show-toplevel"], {env: release ? publishChildEnv('git') : devChildEnv(), cwd: path, encoding: "utf8", stdio: "pipe"}).trim();
-    if (realpathSync(top) === realpathSync(path)) {
+    // .native: on Windows git reports D:/ and a path built from a cwd may
+    // say d:\ -- the same directory; only the native call canonicalises the
+    // drive letter's case (#987)
+    if (realpathSync.native(top) === realpathSync.native(path)) {
       actual = execFileSync("git", ["rev-parse", "HEAD"], {env: release ? publishChildEnv('git') : devChildEnv(), cwd: path, encoding: "utf8", stdio: "pipe"}).trim();
     }
   } catch { /* absent or not a standalone checkout */ }
