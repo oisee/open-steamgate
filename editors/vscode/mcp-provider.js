@@ -37,9 +37,9 @@ function findExecutable(command, env = process.env, platform = process.platform)
 /** What to offer: one stdio definition for vsp against `url`, or none.
  * The logon is the local system's: any user, any password, client 001 --
  * the same arguments CI's lifecycle client uses (tools/adt-lifecycle-vsp.mjs). */
-function vspDefinition({url, vsp, env = process.env, platform = process.platform}) {
+function vspDefinition({url, vsp, command: chosen, env = process.env, platform = process.platform}) {
   if (!url) return undefined;
-  const command = findExecutable(vsp || "vsp", env, platform);
+  const command = chosen ?? findExecutable(vsp || "vsp", env, platform);
   if (!command) return undefined;
   return {
     label: "OSD (vsp)",
@@ -72,6 +72,45 @@ function vspEnvironment(home) {
   return {HOME: home, USERPROFILE: home, ...Object.fromEntries(INHERITED_LOGON.map((k) => [k, null]))};
 }
 
+/** The offer to install the pinned vsp: a notification once per window,
+ * none after "Don't ask again" for this version, and the command
+ * osd.mcp.installVsp, which installs whatever was answered. */
+function vspOffer(vscode, context, output, vspInstall, storageDir, done) {
+  const {RELEASE} = vspInstall;
+  const declinedKey = "osd.mcp.vspDeclined";
+  let asked = false, running;
+  const install = async () => {
+    if (!storageDir) return;
+    if (running) return running;
+    const asset = vspInstall.assetFor();
+    if (!asset) { void vscode.window.showWarningMessage(`osd: vsp ${RELEASE.tag} has no binary for ${process.platform}-${process.arch}.`); return; }
+    running = Promise.resolve(vscode.window.withProgress
+      ? vscode.window.withProgress({location: vscode.ProgressLocation?.Notification ?? 15, title: `osd: downloading vsp ${RELEASE.tag} (${Math.round(asset.size / 1e6)} MB)`}, () => vspInstall.installVsp(storageDir))
+      : vspInstall.installVsp(storageDir))
+      .then((target) => { output?.appendLine(`osd mcp: vsp ${RELEASE.tag} installed at ${target} (sha256 checked)`); void vscode.window.showInformationMessage(`osd: vsp ${RELEASE.tag} is installed; VS Code's agent now has "OSD (vsp)".`); done(); })
+      .catch((error) => { output?.appendLine(`osd mcp: vsp install failed: ${error.message}`); void vscode.window.showErrorMessage(`osd: vsp could not be installed: ${error.message}`); })
+      .finally(() => { running = undefined; });
+    return running;
+  };
+  context?.subscriptions?.push(vscode.commands?.registerCommand?.("osd.mcp.installVsp", install) ?? {dispose() {}});
+  return {
+    install,
+    maybe(choice) {
+      if (asked || !vscode.window?.showInformationMessage) return;
+      if (context?.globalState?.get?.(declinedKey) === RELEASE.tag) return;
+      asked = true;
+      const why = choice.missing === "too old"
+        ? `The vsp on PATH (${choice.version}) is older than ${RELEASE.tag}, the version tested against this system.`
+        : `VS Code's agent reaches the system's ABAP through vsp, which is not installed.`;
+      void Promise.resolve(vscode.window.showInformationMessage(`osd: ${why} Download vsp ${RELEASE.tag} from GitHub (checked by its sha256)?`, "Install", "Not now", "Don't ask again"))
+        .then((answer) => {
+          if (answer === "Install") return install();
+          if (answer === "Don't ask again") return context?.globalState?.update?.(declinedKey, RELEASE.tag);
+        });
+    },
+  };
+}
+
 /** Register the provider (a no-op where the API is absent: vscode.dev, an
  * older VS Code). Returns a disposable. */
 function registerMcpProvider(vscode, context, output, homeOf = () => undefined) {
@@ -80,6 +119,9 @@ function registerMcpProvider(vscode, context, output, homeOf = () => undefined) 
   }
   const emitter = new vscode.EventEmitter();
   let warned = false;
+  const vspInstall = require("./vsp-install.js");
+  const storageDir = context?.globalStorageUri?.fsPath;
+  const offer = vspOffer(vscode, context, output, vspInstall, storageDir, () => refresh());
   const provider = {
     onDidChangeMcpServerDefinitions: emitter.event,
     provideMcpServerDefinitions() {
@@ -96,11 +138,14 @@ function registerMcpProvider(vscode, context, output, homeOf = () => undefined) 
         servers.push(server);
       }
       const asked = config.get("mcp.vsp", "");
-      const def = vspDefinition({url, vsp: asked});
-      if (!def) {
-        if (asked && !warned) { warned = true; output?.appendLine(`osd mcp: osd.mcp.vsp is "${asked}", which is not an executable file or a command on PATH`); }
+      const configured = asked ? findExecutable(asked) : undefined;
+      if (asked && !configured) {
+        if (!warned) { warned = true; output?.appendLine(`osd mcp: osd.mcp.vsp is "${asked}", which is not an executable file or a command on PATH`); }
         return servers;
       }
+      const choice = vspInstall.chooseVsp({configured, storageDir, findOnPath: (c) => findExecutable(c)});
+      if (choice.missing) { offer.maybe(choice); return servers; }
+      const def = vspDefinition({url, command: choice.command});
       const vspHome = path.join(context?.globalStorageUri?.fsPath ?? require("node:os").tmpdir(), "vsp-home");
       try { fs.mkdirSync(vspHome, {recursive: true}); } catch { /* vsp then reports it */ }
       const server = new vscode.McpStdioServerDefinition(def.label, def.command, def.args, vspEnvironment(vspHome));

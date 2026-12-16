@@ -1,0 +1,38 @@
+{
+  "$comment": "The vsp the extension offers to install, and the one CI's ADT lifecycle builds (.github/ci/vsp.ref is this commit; test/vscode-vsp-install.mjs checks it). Bump both together, with the hashes from the release's checksums.txt.",
+  "repository": "oisee/vibing-steampunk",
+  "tag": "v2.62.1",
+  "commit": "c10a25cae70a032b87daa7c96906d0ecd6b588a5",
+  "assets": {
+    "darwin-arm64": {
+      "name": "vsp-darwin-arm64",
+      "sha256": "199246837cdc5e12adadfd78a4d1e453519413fb2c58adc915dae39320fb2cac",
+      "size": 27518370
+    },
+    "darwin-x64": {
+      "name": "vsp-darwin-amd64",
+      "sha256": "a4f48d01737825ca1eab94ea72ae19fae2e1ac95c4a8e2ac309725363bd92ed7",
+      "size": 29398096
+    },
+    "linux-arm64": {
+      "name": "vsp-linux-arm64",
+      "sha256": "39fb5c1343030f5f30029a42aa5a0ccb368a30f4be4ce427106f365e5c78c4da",
+      "size": 26804386
+    },
+    "linux-x64": {
+      "name": "vsp-linux-amd64",
+      "sha256": "16361aaf5f02799b8961c94b1a1a2dc2583b73e1ab45a768098f32351287b1a4",
+      "size": 28811426
+    },
+    "win32-arm64": {
+      "name": "vsp-windows-arm64.exe",
+      "sha256": "784bd62a41b2906ec73981f575f12ce6bd2035a96e69122b3e61689f4ba3bf8c",
+      "size": 27000320
+    },
+    "win32-x64": {
+      "name": "vsp-windows-amd64.exe",
+      "sha256": "e6d792a715464cd2812553b2df0d4f79e76a8d05ab7df6f2af12bbfce5c289e3",
+      "size": 29431808
+    }
+  }
+}
