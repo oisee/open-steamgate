@@ -78,7 +78,9 @@ tool vsp classes as read-only is measured against a real system
 **In VS Code there is nothing to configure.** With vsp installed (on `PATH`,
 or its path in `osd.mcp.vsp`), the extension offers VS Code's agent an MCP
 server called **OSD (vsp)**, pointed at `osd.url`. A start on another port
-changes `osd.url`, and the server follows it. Turn it off with
+changes `osd.url`, and the server follows it. vsp runs there with a home
+of its own, so a `~/.vsp.json` that names your real systems is not read.
+Turn it off with
 `osd.mcp.enabled`. vsp itself is not bundled; get it from its releases.
 
 **Claude Code** and other clients outside VS Code are told by hand. The user
@@ -96,11 +98,12 @@ through the same ADT routes ABAP-FS uses, so the editor sees the change.
 What does not work yet:
 - There is no one-command `vsp osd up` (start, then register) for clients
   outside VS Code.
-- 19 of vsp's read-only tools reach an ADT route the system does not answer
+- 16 of vsp's read-only tools reach an ADT route the system does not answer
   yet: code completion, go to definition, where-used and the call graphs on
   it, ATC, API release state, the pretty printer, traces, the UI5
-  repository (`docs/adt-mcp-matrix.md` has the list). If another tool fails,
-  please open an issue with the tool name.
+  repository. Three more need vsp's own server part on the system
+  (`docs/adt-mcp-matrix.md` has the list). If another tool fails, please
+  open an issue with the tool name.
 
 ## ABAP values in the debugger
 
