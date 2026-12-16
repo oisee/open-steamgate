@@ -61,7 +61,9 @@ function zero(t) {
   }
 }
 const composite = (t) => t.k === "struct" || t.k === "table";
-const isPlace = (e) => ["var", "attr", "static", "field", "fs", "row", "refattr"].includes(e.e);
+// deref and dref_field are places too: a move out of them copies, a binding
+// to them reaches the slot (critic round 1 on #1038)
+const isPlace = (e) => ["var", "attr", "static", "field", "fs", "row", "refattr", "deref", "dref_field"].includes(e.e);
 
 let STRUCTS = new Map();
 
@@ -145,6 +147,7 @@ function bind(p, ctx) {
       case "field": return `${path(q.base)}.${ident(q.name)}`;
       case "fs": return cap(ident(q.name));
       case "deref": return `${cap(`abap.deref(${expr(q.base, ctx)}, ${JSON.stringify(q.text)})`)}.value`;
+      case "dref_field": return `${cap(`abap.deref(${expr(q.base, ctx)}, ${JSON.stringify(`->${q.name}`)})`)}.value.${ident(q.name)}`;
       case "refattr": return `${cap(q.kernelRtti ? `abap.objectRttiRead(${expr(q.base, ctx)}, ${JSON.stringify(q.name)})` : (q.base.type.intf || exceptionClass(BYNAME.get(q.base.type.name), BYNAME)) ? `abap.exceptionRead(${expr(q.base, ctx)}, ${JSON.stringify(q.name)})` : expr(q.base, ctx))}.${ident(q.name)}`;
       case "row": {
         const b = cap(path(q.base));
@@ -311,7 +314,7 @@ function place(p, ctx) {
       return `${p.owner ? `(${cls}.$ensure?.(s), ${cls})` : cls}.${ident(attr)}`;
     }
     case "field": return `${["var", "attr", "static", "field", "fs", "row", "row_key", "refattr", "const"].includes(p.base.e) ? place(p.base, ctx) : `(${expr(p.base, ctx)})`}.${ident(p.name)}`;
-    case "dref_field": return `${expr(p.base, ctx)}.get().${ident(p.name)}`;
+    case "dref_field": return `abap.deref(${expr(p.base, ctx)}, ${JSON.stringify(`->${p.name}`)}).value.${ident(p.name)}`;
     case "deref": return `abap.deref(${expr(p.base, ctx)}, ${JSON.stringify(p.text)}).value`;
     case "fs": return p.type.k === "struct" || p.type.k === "data" ? ident(p.name) : `${ident(p.name)}.get()`;
     case "refattr": return `${p.kernelRtti ? `abap.objectRttiRead(${expr(p.base, ctx)}, ${JSON.stringify(p.name)})` : (p.base.type.intf || exceptionClass(BYNAME.get(p.base.type.name), BYNAME)) ? `abap.exceptionRead(${expr(p.base, ctx)}, ${JSON.stringify(p.name)})` : expr(p.base, ctx)}.${ident(p.name)}`;

@@ -862,7 +862,10 @@ export const TN = (n) => sizedType("N", n);
 export function cell(v, t, table) {
   const c = {v};
   const check = () => { if (table && !table.includes(v)) throw new AbapError("GETWA_NOT_ASSIGNED", "reference to a deleted table row"); };
-  return {get: () => { check(); return c.v; }, set: (x) => { check(); c.v = x; }, t};
+  // a reference to a structured table row writes into that row, not into a
+  // copy the cell holds (critic round 1 on #1038: dr->* = ls through READ
+  // TABLE ... REFERENCE INTO was lost)
+  return {get: () => { check(); return c.v; }, set: (x) => { check(); if (table) Overwrite(t, c.v, x); else c.v = x; }, t};
 }
 
 const notAssigned = (op) => new AbapError("GETWA_NOT_ASSIGNED", op);

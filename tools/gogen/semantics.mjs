@@ -52,6 +52,8 @@ const EXPECT = {
   ZCL_GOGEN_T_MOVFWD: "1",
   // Unmeasured: ABAP keyword documentation, dereferencing operator ->* (#1011, #537).
   ZCL_GOGEN_T_DEREF: "hi/13/hi/eq/ho/5/7x/9y",
+  // Unmeasured: ABAP value semantics through ->* (critic round 1 on #1038).
+  ZCL_GOGEN_T_DEREFC: "1/1/8/0/9z",
   // Unmeasured: ABAP keyword documentation, ->* as a statement target (#537).
   ZCL_GOGEN_T_DEREFW: "ab/2/[]/7",
   // TASK5: initial NUMC(3) and character message fields.
