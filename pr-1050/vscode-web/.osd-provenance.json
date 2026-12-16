@@ -4,7 +4,7 @@
   "files": {
     "CHANGELOG.md": "0d2027f6458ec2ff42839af99b8d990cd10be9da0b402d8578f2c91f6be9051f",
     "README.md": "140702dd2e992499a335ffca54f4855a4d61ee215df22c0d9b6e592c0c16017d",
-    "dist/web/.osd-provenance.json": "7ad0828f702badfcbf6a71b29a6c44b5a10895fb8d02d8ba4bbf2c0741fed5ed",
+    "dist/web/.osd-provenance.json": "2c230446f24e0bdc4d9e5a85e2828bc8920de0f5fde77970b1e55726756be602",
     "dist/web/app/Component.js": "20be20c142b6e50933603329fcf880590b8461bc9941512090d443a6dc5ae488",
     "dist/web/app/analytics/Component.js": "b83568419df2310442baca5ff3340d252630cbcaa21844c1830e4013b2ea3522",
     "dist/web/app/analytics/annotations/annotations.xml": "503ab445c00a46828d59388a86f6ab4b39dd10a9b6837b01ba924a7529e70428",
@@ -145,7 +145,7 @@
     "dist/web/app/zvdb/quality/manifest.json": "5b7b8d7358558eaa93f888c452173d6a8aa020fdc8e3de80e23be66d93b85331",
     "dist/web/app/zvdb/quality.json": "5800f8027da653eed074e92b5e557a58aac46ec4b26e5bb8bc5dd6bc10a0167d",
     "dist/web/duckdb-mvp.wasm": "45d72a81fba8e57693d890da837c7041310e385e75619a8559839b15388dfe97",
-    "dist/web/extension.js": "88c06f93d693cbd1c100a8ee896b91dc8310789f69de3083c622cc5597879102",
+    "dist/web/extension.js": "d8a6606c90a60c51e952685ba0330d9e38873ec9844efd20ba96c1ada02059fb",
     "dist/web/media/zlsd-music.w3mi.data.m4a": "746357151e1329b4592c687887df8afa0506eddaeb13dc6019baea375c27632a",
     "dist/web/media/zlsd-show.w3mi.data.gz": "15fc7d7481e35aa4d42adcd30a05771aaa291e0b0312ddcea65c1f1a457629b7",
     "dist/web/media/zo4d_00_sales@252epng.w3mi.data.png": "afbe0fcc94b2eaf9bf3c13b35834c13cd001848ebc37de45aa156919fbf44925",
@@ -308,7 +308,7 @@
     "walkthrough/try-it.md": "aac6258ab6f14560e66bfb3e834ac8cabe493a3e42fd42252bddc3541b33f896",
     "walkthrough/where-things-live.md": "e862db4bbd160a36b09bd20f04aa126f794ad7fe1d00c9505bdef2f1f9c8c670"
   },
-  "generation": "b71ba39f61243fd4",
+  "generation": "c454868f6443501f",
   "systemDigest": null,
   "systemPrivate": false,
   "inputs": [
