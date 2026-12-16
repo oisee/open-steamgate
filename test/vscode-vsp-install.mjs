@@ -41,7 +41,9 @@ describe("vscode: the vsp the extension installs", () => {
     expect(v.chooseVsp({storageDir: dir, findOnPath, version: () => "pending"})).to.deep.equal({pending: true, found: old});
     const own = v.installedPath(dir);
     require("node:fs").mkdirSync(join(own, ".."), {recursive: true});
-    writeFileSync(own, "");
+    writeFileSync(own, "");                // truncated: not taken
+    expect(v.chooseVsp({storageDir: dir, findOnPath, version: () => [2, 61, 0]}).missing).to.equal("too old");
+    writeFileSync(own, Buffer.alloc(v.assetFor().size));
     expect(v.chooseVsp({storageDir: dir, findOnPath, version: () => [2, 61, 0]})).to.deep.equal({command: own, source: "installed"});
   });
 
@@ -86,7 +88,7 @@ describe("vscode: the vsp the extension installs", () => {
   it("does not download again what is installed", async () => {
     const own = v.installedPath(dir, "linux");
     require("node:fs").mkdirSync(join(own, ".."), {recursive: true});
-    writeFileSync(own, "x");
+    writeFileSync(own, Buffer.alloc(v.assetFor("linux", "x64").size));
     const target = await v.installVsp(dir, {platform: "linux", arch: "x64", fetchImpl: async () => { throw Error("no download expected"); }});
     expect(target).to.equal(own);
   });

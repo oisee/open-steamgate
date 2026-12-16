@@ -103,7 +103,7 @@ function vspOffer(vscode, context, output, vspInstall, storageDir, done) {
   return {
     install,
     maybe(choice) {
-      if (asked || !vscode.window?.showInformationMessage) return;
+      if (asked || !storageDir || !vscode.window?.showInformationMessage) return;
       if (context?.globalState?.get?.(declinedKey) === RELEASE.tag) return;
       asked = true;
       const why = choice.missing === "too old"

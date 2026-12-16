@@ -37,6 +37,12 @@ function assetFor(platform = process.platform, arch = process.arch) {
   return RELEASE.assets[`${platform}-${arch}`];
 }
 
+/** Whether the copy at `file` is the pinned artefact's size: a truncated,
+ * emptied or quarantined file is not taken, and is downloaded again. */
+function intact(file, platform = process.platform, arch = process.arch) {
+  try { return fs.statSync(file).size === assetFor(platform, arch)?.size; } catch { return false; }
+}
+
 /** Where this extension keeps its own copy. */
 function installedPath(storageDir, platform = process.platform) {
   return path.join(storageDir, "vsp", RELEASE.tag, platform === "win32" ? "vsp.exe" : "vsp");
@@ -53,10 +59,17 @@ function versionOf(binary, onKnown = () => {}) {
   const key = `${binary}:${stat.mtimeMs}`;
   if (versionCache.has(key)) return versionCache.get(key);
   versionCache.set(key, "pending");
-  execFile(binary, ["--version"], {encoding: "utf8", timeout: 5000}, (error, stdout) => {
-    versionCache.set(key, error ? undefined : parseVersion(stdout) ?? undefined);
-    onKnown();
-  });
+  // a .cmd/.bat on Windows needs a shell (Node refuses to spawn one without)
+  const shell = process.platform === "win32" && /\.(cmd|bat)$/i.test(binary);
+  try {
+    execFile(binary, ["--version"], {encoding: "utf8", timeout: 5000, shell}, (error, stdout) => {
+      versionCache.set(key, error ? undefined : parseVersion(stdout) ?? undefined);
+      onKnown();
+    });
+  } catch {
+    versionCache.set(key, undefined);
+    return undefined;
+  }
   return "pending";
 }
 
@@ -65,7 +78,7 @@ function versionOf(binary, onKnown = () => {}) {
 function chooseVsp({configured, storageDir, findOnPath, platform = process.platform, version = versionOf, onKnown}) {
   if (configured) return {command: configured, source: "setting"};
   const own = storageDir && installedPath(storageDir, platform);
-  if (own && fs.existsSync(own)) return {command: own, source: "installed"};
+  if (own && intact(own, platform)) return {command: own, source: "installed"};
   const onPath = findOnPath?.("vsp");
   if (!onPath) return {missing: "absent"};
   const v = version(onPath, onKnown);
@@ -82,7 +95,7 @@ async function installVsp(storageDir, {fetchImpl = fetch, platform = process.pla
   if (!asset) throw new Error(`vsp ${RELEASE.tag} has no binary for ${platform}-${arch}`);
   const target = installedPath(storageDir, platform);
   // already there: a running vsp.exe cannot be replaced on Windows anyway
-  if (fs.existsSync(target)) return target;
+  if (intact(target, platform, arch)) return target;
   const url = `https://github.com/${RELEASE.repository}/releases/download/${RELEASE.tag}/${asset.name}`;
   const response = await fetchImpl(url, {redirect: "follow", signal: AbortSignal.timeout(timeoutMs)});
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
@@ -97,10 +110,10 @@ async function installVsp(storageDir, {fetchImpl = fetch, platform = process.pla
   } catch (error) {
     try { fs.rmSync(partial, {force: true}); } catch { /* nothing left to do */ }
     // another window put it there first
-    if (fs.existsSync(target)) return target;
+    if (intact(target, platform, arch)) return target;
     throw error;
   }
   return target;
 }
 
-module.exports = {RELEASE, parseVersion, atLeast, assetFor, installedPath, versionOf, chooseVsp, installVsp};
+module.exports = {RELEASE, parseVersion, atLeast, assetFor, intact, installedPath, versionOf, chooseVsp, installVsp};
