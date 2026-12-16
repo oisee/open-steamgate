@@ -14,6 +14,9 @@
 import {createInterface} from "node:readline";
 
 const PROTOCOL = "2025-06-18";
+// the versions this server speaks (tools only, nothing version-specific);
+// a client asking for another gets the latest and decides
+const PROTOCOLS = ["2024-11-05", "2025-03-26", "2025-06-18"];
 const MAX_ROWS = 1000;
 
 /** The tools, by name: their schema, and the request each one makes. */
@@ -29,7 +32,8 @@ export const TOOLS = {
     inputSchema: {type: "object", properties: {limit: {type: "integer", minimum: 1, maximum: 200, description: "at most this many, newest first (default 20)"}}},
     annotations: {readOnlyHint: true},
     request: () => ({path: "/osd/dumps"}),
-    shape: (body, args) => Array.isArray(body) ? body.slice(-(args.limit ?? 20)).reverse() : body,
+    // /osd/dumps answers newest first already (tools/osd-serve.mjs)
+    shape: (body, args) => Array.isArray(body) ? body.slice(0, Math.max(1, Math.min(Number.isFinite(Number(args.limit ?? 20)) ? Number(args.limit ?? 20) : 20, 200))) : body,
   },
   osd_not_served: {
     description: "Requests that reached the system and found no implementation (an ADT route, an OData operation, an ICF path), with how often each came. Tells you whether a failure is your code or a part of OSD that does not exist yet.",
@@ -63,7 +67,7 @@ export function baseUrl(argv = [], env = process.env) {
 /** One tool call: the MCP result, never a throw. */
 export async function callTool(url, name, args = {}, fetchImpl = fetch) {
   const tool = TOOLS[name];
-  if (!tool) return {isError: true, content: [{type: "text", text: `unknown tool ${name}`}]};
+  if (!tool) throw Object.assign(Error(`unknown tool: ${name}`), {rpc: -32602});
   const {path, body} = tool.request(args);
   let answer;
   try {
@@ -73,7 +77,10 @@ export async function callTool(url, name, args = {}, fetchImpl = fetch) {
   } catch (e) {
     return {isError: true, content: [{type: "text", text: `nothing answers at ${url} (${e.cause?.code ?? e.message}). Is the system started? In VS Code: "osd: Start"; elsewhere: osd up.`}]};
   }
-  const text = await answer.text();
+  let text;
+  try { text = await answer.text(); } catch (e) {
+    return {isError: true, content: [{type: "text", text: `${path}: the answer broke off (${e.name === "TimeoutError" ? "timeout" : e.message})`}]};
+  }
   let parsed;
   try { parsed = JSON.parse(text); } catch { parsed = undefined; }
   if (!answer.ok) {
@@ -87,12 +94,15 @@ export async function callTool(url, name, args = {}, fetchImpl = fetch) {
 
 /** The JSON-RPC answer to one message, or undefined for a notification. */
 export async function handle(message, url, fetchImpl = fetch) {
+  if (message === null || typeof message !== "object" || Array.isArray(message)) {
+    return {jsonrpc: "2.0", id: null, error: {code: -32600, message: "invalid request"}};
+  }
   const {id, method, params} = message;
   const reply = (result) => ({jsonrpc: "2.0", id, result});
   if (id === undefined || id === null) return undefined;
   switch (method) {
     case "initialize":
-      return reply({protocolVersion: params?.protocolVersion ?? PROTOCOL, capabilities: {tools: {}},
+      return reply({protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOL, capabilities: {tools: {}},
         serverInfo: {name: "osd", version: process.env.OSD_VERSION ?? "0"},
         instructions: "The local OSD system's own state: status, short dumps, unanswered requests, a SELECT, a classrun. For ABAP sources (read, write, activate) use an ADT MCP server such as vsp."});
     case "ping":
@@ -100,7 +110,11 @@ export async function handle(message, url, fetchImpl = fetch) {
     case "tools/list":
       return reply({tools: Object.entries(TOOLS).map(([name, t]) => ({name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations}))});
     case "tools/call":
-      return reply(await callTool(url, params?.name, params?.arguments ?? {}, fetchImpl));
+      try {
+        return reply(await callTool(url, params?.name, params?.arguments ?? {}, fetchImpl));
+      } catch (e) {
+        return {jsonrpc: "2.0", id, error: {code: e.rpc ?? -32603, message: e.message}};
+      }
     default:
       return {jsonrpc: "2.0", id, error: {code: -32601, message: `method not found: ${method}`}};
   }
@@ -120,8 +134,10 @@ export async function main(argv = process.argv.slice(2)) {
       process.stdout.write(JSON.stringify({jsonrpc: "2.0", id: null, error: {code: -32700, message: "parse error"}}) + "\n");
       continue;
     }
-    const answer = await handle(message, url);
-    if (answer) process.stdout.write(JSON.stringify(answer) + "\n");
+    // not awaited: a ping is answered while a classrun is still running
+    handle(message, url)
+      .catch((e) => ({jsonrpc: "2.0", id: message?.id ?? null, error: {code: -32603, message: String(e?.message ?? e)}}))
+      .then((answer) => { if (answer) process.stdout.write(JSON.stringify(answer) + "\n"); });
   }
   return 0;
 }

@@ -68,11 +68,12 @@ Build and start the local workbench and serving runtime.
 Environment: OSD_WARM=1 enables warm activation; STG_PORT sets the HTTP port.`);
   process.exit(0);
 }
-// a report's arguments are its own: --layer there is not osd's
-const {folders: userLayers, rest} = mode === "run" ? {folders: [], rest: rawArgs} : layerList(rawArgs);
+// a report's arguments are its own, and so are an MCP server's: stdout is
+// its JSON-RPC channel, so it gets no layers and no system home below
+const {folders: userLayers, rest} = mode === "run" || mode === "mcp" ? {folders: [], rest: rawArgs} : layerList(rawArgs);
 if (userLayers.length > 0) process.env.OSD_LAYERS = userLayers.join(process.platform === "win32" ? ";" : ":");
 if (compiled && !isCheckout(process.cwd()) && process.env.OSD_BINARY_HOME !== process.cwd()
-    && mode !== "ready" && mode !== "doctor" && mode !== "compiler" && mode !== "replay-promote" && mode !== "hana"
+    && mode !== "ready" && mode !== "doctor" && mode !== "compiler" && mode !== "replay-promote" && mode !== "hana" && mode !== "mcp"
     && !(mode === "unit" && rest.includes("--go"))) {
   if (!embeddedSeed) throw new Error("checkout-mode binary requires an open-steamgate checkout; build with --seed for standalone use");
   const home = await ensureBinaryHome(resolve(import.meta.dir, "osd-seed.tar.gz"), dataDirOf());

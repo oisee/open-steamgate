@@ -28,9 +28,23 @@ describe("osd mcp: the system's own state over MCP", () => {
     expect(seen[0]).to.deep.equal({url: "http://h/osd/sql", method: "POST", body: {sql: "SELECT * FROM t000", max: 1000}});
   });
 
-  it("gives the newest dumps first, as many as asked", async () => {
-    const r = await callTool("http://h", "osd_dumps", {limit: 2}, answering(200, [{n: 1}, {n: 2}, {n: 3}]));
-    expect(JSON.parse(r.content[0].text)).to.deep.equal([{n: 3}, {n: 2}]);
+  it("gives the newest dumps, as many as asked, in the door's own order (newest first)", async () => {
+    const door = [{n: 3}, {n: 2}, {n: 1}];
+    expect(JSON.parse((await callTool("http://h", "osd_dumps", {limit: 2}, answering(200, door))).content[0].text)).to.deep.equal([{n: 3}, {n: 2}]);
+    expect(JSON.parse((await callTool("http://h", "osd_dumps", {limit: 0}, answering(200, door))).content[0].text)).to.deep.equal([{n: 3}]);
+  });
+
+  it("answers a broken request with an error, not a dead server", async () => {
+    expect((await handle(null, "u")).error.code).to.equal(-32600);
+    expect((await handle({jsonrpc: "2.0", id: 7, method: "tools/call", params: {name: "nope"}}, "u")).error.code).to.equal(-32602);
+    const broken = async () => ({ok: true, status: 200, text: async () => { throw Object.assign(Error("aborted"), {name: "TimeoutError"}); }});
+    expect((await callTool("http://h", "osd_status", {}, broken)).content[0].text).to.match(/broke off \(timeout\)/);
+  });
+
+  it("answers a protocol version it speaks, and its latest otherwise", async () => {
+    const v = async (asked) => (await handle({jsonrpc: "2.0", id: 1, method: "initialize", params: {protocolVersion: asked}}, "u")).result.protocolVersion;
+    expect(await v("2025-03-26")).to.equal("2025-03-26");
+    expect(await v("1999-01-01")).to.equal("2025-06-18");
   });
 
   it("passes the system's refusal on as a tool error, with its message", async () => {
