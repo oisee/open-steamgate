@@ -50,6 +50,8 @@ const EXPECT = {
   ZCL_GOGEN_T_MOVCLR: "clear:3,0 append:1,9 delete:2,2 free:4,2,8 deep:6,10 component:14,16 object:18,19 loop:11,2,13",
   // Unmeasured: ABAP value semantics; a forwarded row reference must not alias the copy.
   ZCL_GOGEN_T_MOVFWD: "1",
+  // Unmeasured: ABAP keyword documentation, predicative method call (#991).
+  ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
   ZCL_GOGEN_T_NEWCALL: "42/10/2/6",
   // Unmeasured: ABAP keyword documentation, conversion rules; a generic value into int8, f, i, x and xstring (#995).
