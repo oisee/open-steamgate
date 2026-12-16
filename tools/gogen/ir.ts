@@ -73,6 +73,7 @@ export type Expr = ExprMetadata & (
   | { readonly e: 'attr'; readonly name: string; readonly type: Type }
   | { readonly e: 'substr_target'; readonly base: Expr; readonly off: Expr | null; readonly len: Expr | null; readonly type: Type }
   | { readonly e: 'dref_field'; readonly base: Expr; readonly name: string; readonly type: Type; readonly struct: Type }
+  | { readonly e: 'deref'; readonly base: Expr; readonly text: string; readonly type: Type }
   | { readonly e: 'row'; readonly base: Expr; readonly index: Expr; readonly type: Type }
   | { readonly e: 'row_key'; readonly base: Expr; readonly keys: readonly TableKey[]; readonly type: Type }
   | { readonly e: 'type_length'; readonly x: Expr; readonly type: Type }
