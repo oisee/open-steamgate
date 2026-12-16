@@ -48,6 +48,19 @@ function vspDefinition({url, vsp, env = process.env, platform = process.platform
   };
 }
 
+/** `osd mcp` (tools/osd-mcp.mjs, docs/osd-mcp.md): the system's own state --
+ * status, dumps, requests nothing answered, a SELECT, a classrun. Started as
+ * the system itself is, with the editor's own runtime (process.execPath,
+ * ELECTRON_RUN_AS_NODE), from the system's home; the script imports nothing
+ * but node:readline, so the home needs no node_modules for it. */
+function osdDefinition({url, home, execPath = process.execPath, electron = Boolean(process.versions.electron)}) {
+  if (!url || !home) return undefined;
+  const script = path.join(home, "tools", "osd-mcp.mjs");
+  if (!fs.existsSync(script)) return undefined;
+  return {label: "OSD (system state)", command: execPath, args: [script, "--url", url.replace(/\/+$/, "")],
+    env: electron ? {ELECTRON_RUN_AS_NODE: "1"} : {}, cwd: home};
+}
+
 /** The environment vsp starts in: a home and a working folder of its own.
  * vsp reads ~/.vsp.json and a .env in its working folder, and either can
  * pin a real system, whose identity check then refuses the local logon
@@ -61,7 +74,7 @@ function vspEnvironment(home) {
 
 /** Register the provider (a no-op where the API is absent: vscode.dev, an
  * older VS Code). Returns a disposable. */
-function registerMcpProvider(vscode, context, output) {
+function registerMcpProvider(vscode, context, output, homeOf = () => undefined) {
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function" || typeof vscode.McpStdioServerDefinition !== "function") {
     return {dispose() {}};
   }
@@ -72,17 +85,27 @@ function registerMcpProvider(vscode, context, output) {
     provideMcpServerDefinitions() {
       const config = vscode.workspace.getConfiguration("osd");
       if (config.get("mcp.enabled", true) === false) return [];
+      const url = config.get("url", "http://localhost:3030");
+      const servers = [];
+      let home;
+      try { home = homeOf(); } catch { home = undefined; }
+      const own = osdDefinition({url, home});
+      if (own) {
+        const server = new vscode.McpStdioServerDefinition(own.label, own.command, own.args, own.env);
+        if (vscode.Uri?.file) server.cwd = vscode.Uri.file(own.cwd);
+        servers.push(server);
+      }
       const asked = config.get("mcp.vsp", "");
-      const def = vspDefinition({url: config.get("url", "http://localhost:3030"), vsp: asked});
+      const def = vspDefinition({url, vsp: asked});
       if (!def) {
         if (asked && !warned) { warned = true; output?.appendLine(`osd mcp: osd.mcp.vsp is "${asked}", which is not an executable file or a command on PATH`); }
-        return [];
+        return servers;
       }
-      const home = path.join(context?.globalStorageUri?.fsPath ?? require("node:os").tmpdir(), "vsp-home");
-      try { fs.mkdirSync(home, {recursive: true}); } catch { /* vsp then reports it */ }
-      const server = new vscode.McpStdioServerDefinition(def.label, def.command, def.args, vspEnvironment(home));
-      if (vscode.Uri?.file) server.cwd = vscode.Uri.file(home);
-      return [server];
+      const vspHome = path.join(context?.globalStorageUri?.fsPath ?? require("node:os").tmpdir(), "vsp-home");
+      try { fs.mkdirSync(vspHome, {recursive: true}); } catch { /* vsp then reports it */ }
+      const server = new vscode.McpStdioServerDefinition(def.label, def.command, def.args, vspEnvironment(vspHome));
+      if (vscode.Uri?.file) server.cwd = vscode.Uri.file(vspHome);
+      return [...servers, server];
     },
   };
   const registration = vscode.lm.registerMcpServerDefinitionProvider(PROVIDER_ID, provider);
@@ -94,4 +117,4 @@ function registerMcpProvider(vscode, context, output) {
   return disposable;
 }
 
-module.exports = {PROVIDER_ID, findExecutable, vspDefinition, vspEnvironment, registerMcpProvider};
+module.exports = {PROVIDER_ID, findExecutable, vspDefinition, vspEnvironment, osdDefinition, registerMcpProvider};

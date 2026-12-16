@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **OSD (system state)** beside **OSD (vsp)**: VS Code's agent also gets `osd mcp` (status, short dumps, requests nothing answered, a SELECT, a classrun), started from the system's home with the editor's own runtime; no install.
 - **MCP without a config file:** with vsp installed, VS Code's agent gets an MCP server **OSD (vsp)** pointed at `osd.url`, and it follows a start on another port. Settings `osd.mcp.enabled`, `osd.mcp.vsp`. Desktop only.
 - **Extract my code from HANA:** the plan offers **Only package…**, an input box for a package name or pattern (`$ZORK%`); once set, only **Change package pattern…** is offered beside it. `osd hana extract --package` / `--name` now narrow instead of adding to the default local scope, and `*` works as the wildcard. A dump chunk that holds only MIME objects (no `tables/` in its part) no longer stops the conversion with exit 6, and the sources of a dump of more than 500 objects are read from the part that delivered them.
 

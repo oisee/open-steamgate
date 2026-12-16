@@ -75,10 +75,16 @@ pull request that touches the ADT path (`docs/adt-lifecycle.md`); and every
 tool vsp classes as read-only is measured against a real system
 (`docs/adt-mcp-matrix.md`).
 
-**In VS Code there is nothing to configure.** With vsp installed (on `PATH`,
-or its path in `osd.mcp.vsp`), the extension offers VS Code's agent an MCP
-server called **OSD (vsp)**, pointed at `osd.url`. A start on another port
-changes `osd.url`, and the server follows it. vsp runs there with a home
+**In VS Code there is nothing to configure.** The extension offers VS Code's
+agent two MCP servers, both pointed at `osd.url`:
+- **OSD (system state)**, `osd mcp` (`docs/osd-mcp.md`). It answers what ADT
+  has no route for: whether the system is ready and which build it serves,
+  the short dumps, the requests nothing answered, a SELECT, a classrun.
+- **OSD (vsp)**, if vsp is installed (on `PATH`, or its path in
+  `osd.mcp.vsp`), for the ABAP itself: read, write, activate, search.
+
+ A start on another port
+changes `osd.url`, and both servers follow it. vsp runs there with a home
 of its own, so a `~/.vsp.json` that names your real systems is not read.
 Turn it off with
 `osd.mcp.enabled`. vsp itself is not bundled; get it from its releases.

@@ -1,11 +1,11 @@
 import {expect} from "chai";
-import {chmodSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
+import {chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {delimiter, join} from "node:path";
 import {createRequire} from "node:module";
 
 const require = createRequire(import.meta.url);
-const {vspDefinition, registerMcpProvider, findExecutable} = require("../editors/vscode/mcp-provider.js");
+const {vspDefinition, osdDefinition, registerMcpProvider, findExecutable} = require("../editors/vscode/mcp-provider.js");
 
 describe("vscode: the MCP server the extension offers", () => {
   let dir;
@@ -57,6 +57,30 @@ describe("vscode: the MCP server the extension offers", () => {
     expect(provider.provideMcpServerDefinitions()[0].args[1]).to.equal("http://localhost:3101");
     settings["mcp.enabled"] = false;
     expect(provider.provideMcpServerDefinitions()).to.deep.equal([]);
+  });
+
+  it("offers osd mcp from the system's home, with the editor's own runtime", () => {
+    expect(osdDefinition({url: "http://localhost:3101", home: dir})).to.equal(undefined); // no script there yet
+    mkdirSync(join(dir, "tools"));
+    writeFileSync(join(dir, "tools", "osd-mcp.mjs"), "");
+    expect(osdDefinition({url: "http://localhost:3101/", home: dir, execPath: "/code", electron: true})).to.deep.equal({
+      label: "OSD (system state)", command: "/code", args: [join(dir, "tools", "osd-mcp.mjs"), "--url", "http://localhost:3101"],
+      env: {ELECTRON_RUN_AS_NODE: "1"}, cwd: dir});
+  });
+
+  it("lists osd mcp before vsp when both are there", () => {
+    mkdirSync(join(dir, "tools"));
+    writeFileSync(join(dir, "tools", "osd-mcp.mjs"), "");
+    let provider;
+    const vscode = {
+      lm: {registerMcpServerDefinitionProvider: (id, p) => { provider = p; return {dispose() {}}; }},
+      McpStdioServerDefinition: class { constructor(label, command, args, env) { Object.assign(this, {label, command, args, env}); } },
+      EventEmitter: class { constructor() { this.event = () => {}; } fire() {} dispose() {} },
+      Uri: {file: (p) => ({fsPath: p})},
+      workspace: {getConfiguration: () => ({get: (k, f) => ({"mcp.vsp": join(dir, "vsp")})[k] ?? f}), onDidChangeConfiguration: () => ({dispose() {}})},
+    };
+    registerMcpProvider(vscode, {subscriptions: [], globalStorageUri: {fsPath: dir}}, undefined, () => dir);
+    expect(provider.provideMcpServerDefinitions().map((d) => d.label)).to.deep.equal(["OSD (system state)", "OSD (vsp)"]);
   });
 
   it("is a no-op where VS Code has no MCP API (vscode.dev, an older VS Code)", () => {
