@@ -162,6 +162,17 @@ func BindRow[T any](table *[]T, index int) *RowBinding[T] {
 	return &RowBinding[T]{row: &(*table)[index], table: table, version: cell, at: cell.Load(), index: index}
 }
 
+// RowDataRef is LOOP AT itab REFERENCE INTO ref (#993) for a row the table
+// holds by value: a data reference with the validity of an ASSIGNING
+// binding, so it dumps after a structural change instead of writing a
+// moved or reallocated slot.
+func RowDataRef[T any](table *[]T, index int, typ *Type) Data {
+	b := BindRow(table, index)
+	return Data{P: b.row, T: typ, Valid: func() bool {
+		return b.version.Load() == b.at && b.index < len(*b.table) && &(*b.table)[b.index] == b.row
+	}}
+}
+
 func DirectBinding[T any](row *T) *RowBinding[T] { return &RowBinding[T]{row: row} }
 
 func CheckedRowPtr[T any](b *RowBinding[T]) *T {

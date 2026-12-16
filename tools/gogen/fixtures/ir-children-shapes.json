@@ -225,7 +225,7 @@
   {"shape":"Stmt[s:do]","kinds":["s:do"],"keys":["s","times","body"],"childKeys":["times","body"]},
   {"shape":"Stmt[s:while]","kinds":["s:while"],"keys":["s","cond","body"],"childKeys":["cond","body"]},
   {"shape":"Stmt[s:loop_data]","kinds":["s:loop_data"],"keys":["s","table","fs","fsType","text","token","body"],"childKeys":["table","fsType","body"]},
-  {"shape":"Stmt[s:loop]","kinds":["s:loop"],"keys":["s","table","into","fs","where","from","to","rowType","key","dynamicKeys","token","body"],"childKeys":["table","into","where","from","to","rowType","key","dynamicKeys","body"]},
+  {"shape":"Stmt[s:loop]","kinds":["s:loop"],"keys":["s","table","into","fs","refInto","where","from","to","rowType","key","dynamicKeys","token","body"],"childKeys":["table","into","where","from","to","rowType","key","dynamicKeys","body"]},
   {"shape":"ResolvedKey","kinds":[],"keys":["name","unique","hashed","comps"],"childKeys":["comps"]},
   {"shape":"ResolvedKey.comps<0>","kinds":[],"keys":["name","type","num"],"childKeys":["type"]},
   {"shape":"Stmt[s:loop].dynamicKeys[1]","kinds":[],"keys":["value","options"],"childKeys":["value","options"]},
