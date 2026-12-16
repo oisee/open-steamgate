@@ -118,7 +118,7 @@
   {"shape":"Expr[e:unwrap_chars]","kinds":["e:unwrap_chars"],"keys":["conv","fromP","e","x","type"],"childKeys":["fromP","x","type"]},
   {"shape":"Expr[e:static]","kinds":["e:static"],"keys":["conv","fromP","e","owner","name","type","go"],"childKeys":["fromP","type"]},
   {"shape":"Expr[e:fn]","kinds":["e:fn"],"keys":["conv","fromP","e","name","args","type"],"childKeys":["fromP","args","type"]},
-  {"shape":"ArithmeticBranch[73]","kinds":[],"keys":["reason"],"childKeys":[]},
+  {"shape":"ArithmeticBranch[74]","kinds":[],"keys":["reason"],"childKeys":[]},
   {"shape":"Exceptions","kinds":[],"keys":["map","others"],"childKeys":[]},
   {"shape":"Exceptions.map","kinds":[],"keys":["$index"],"childKeys":[]},
   {"shape":"ExceptionCase","kinds":[],"keys":["name","code"],"childKeys":[]},
