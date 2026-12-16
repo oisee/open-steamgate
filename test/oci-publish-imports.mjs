@@ -250,7 +250,7 @@ function probeGitEnvironment(source, name, release = false) {
   const context = {
     process, publishChildEnv, devChildEnv, isolatedGitEnv, releaseMode: release, releaseGitConfig, join,
     activeSystem: () => null, layerEnvironment: () => ({}), readLock: () => ({libraries: [{folder: 'example', ref}]}),
-    envKey: () => 'OSD_LIB_EXAMPLE', isCheckout: () => true, realpathSync: value => value,
+    envKey: () => 'OSD_LIB_EXAMPLE', isCheckout: () => true, realpathSync: Object.assign(value => value, {native: value => value}),
     warned: new Set(), toolRoot: '/fixture', console: {error() {}},
     execFileSync(command, args, options) {
       expect(command).to.equal('git');

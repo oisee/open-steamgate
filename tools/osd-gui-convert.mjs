@@ -632,7 +632,11 @@ export function tranXml({wrapperClassName, tcode, title}) {
 
 export async function generate(folders, out = DEFAULT_OUT, options = {}) {
   const root = options.root ?? process.cwd();
-  const {convertProgram} = hostModules()?.guiConverter ?? await import(guiConverterPath(root));
+  // import() needs a file:// URL for an absolute path: a bare "C:\..." is
+  // read as a URL with the scheme "c:" on Windows. node:url is loaded here,
+  // not at module scope, so a bundle with its own guiConverter never needs it.
+  const {convertProgram} = hostModules()?.guiConverter ?? await import(
+    (await import(/* webpackIgnore: true */ "node:url")).pathToFileURL(guiConverterPath(root)).href);
   const reports = [];
   // a report the build is kept from (the closure's exclusions, the serve
   // scope: tools/hana-closure-exclusions.mjs) is not converted either: its
