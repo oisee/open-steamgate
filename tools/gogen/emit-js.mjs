@@ -161,10 +161,14 @@ function bind(p, ctx) {
   // or table in it is written in place (abap.MoveData / ClearData do so
   // anyway); an elementary one has no slot the JS side could write to
   const whole = p.e === "fs";
+  // an elementary typed field symbol is itself a {get, set} binding of its
+  // slot (a table row, a variable): generic data bound to it goes through
+  // that binding (#993, LOOP ... REFERENCE INTO a table of i)
+  const slot = whole && !composite(p.type) && p.type.k !== "data";
   const set = !whole ? `($v) => { ${at} = $v; }`
     : composite(p.type) ? `($v) => { abap.Overwrite(${desc(p.type)}, ${at}, $v); }`
-      : `() => { throw new abap.AbapError("NOT_COMPILED", ${JSON.stringify(`a write through generic data bound to the typed field symbol ${p.name} of an elementary type: the JS backend holds its value, not its slot`)}); }`;
-  const b = `{get: () => ${at}, set: ${set}, t: ${desc(p.type)}}`;
+      : `($v) => { ${at}.set($v); }`;
+  const b = `{get: () => ${slot ? `${at}.get()` : at}, set: ${set}, t: ${desc(p.type)}}`;
   return caps.length ? `(() => { ${caps.join(" ")} return ${b}; })()` : b;
 }
 
@@ -360,7 +364,7 @@ function keyLoop(st, ctx, t, d) {
   const n = ctx.loop++;
   const tb = expr(st.table, ctx);
   const r = `${tb}[ord${n}[k${n}]]`;
-  const bind = st.fs ? `${ident(st.fs)} = ${boundRow(st.table.type, tb, `ord${n}[k${n}]`)}` : `${place(st.into, ctx)} = ${composite(st.into.type) ? `abap.copy(${r})` : r}`;
+  const bind = st.fs ? `${ident(st.fs)} = ${boundRow(st.table.type, tb, `ord${n}[k${n}]`)}` : st.refInto ? `${place(st.into, ctx)} = ${rowRef(st.table.type, tb, `ord${n}[k${n}]`)}` : `${place(st.into, ctx)} = ${composite(st.into.type) ? `abap.copy(${r})` : r}`;
   return [
     `${t}{`, `${t}  const save${n} = s.sy.tabix;`, `${t}  s.sy.subrc = 4;`,
     `${t}  const ord${n} = abap.keyOrder(${tb}, (a, b) => ${keyCmpJs(st.key, "a", "b")}, ${st.key.unique ? JSON.stringify(st.key.name) : `""`});`,
@@ -429,11 +433,11 @@ function stmtLines(st, ctx, d) {
         const n = ctx.loop++;
         return [`${t}{`, `${t}  const v${n} = ${moved(st.value, ctx)};`,
           ...unique.map((k) => `${t}  abap.uniqueKeyCheck(${tb}, (r) => ${k.comps.map((c) => `r.${ident(c)} === v${n}.${ident(c)}`).join(" && ")}, ${JSON.stringify(k.name)});`),
-          `${t}  ${tb}.push(v${n});`, `${t}}`, `${t}abap.bumpTable(${tb});`, `${t}s.sy.tabix = ${tb}.length;`, ...(st.fs ? [`${t}${ident(st.fs)} = ${boundRow(st.table.type, tb, `${tb}.length - 1`)};`] : []),
+          `${t}  ${tb}.push(v${n});`, `${t}}`, `${t}abap.grewTable(${tb});`, `${t}s.sy.tabix = ${tb}.length;`, ...(st.fs ? [`${t}${ident(st.fs)} = ${boundRow(st.table.type, tb, `${tb}.length - 1`)};`] : []),
           ...(st.refInto ? [`${t}${place(st.refInto, ctx)} = ${rowRef(st.table.type, tb, `${tb}.length - 1`)};`] : [])];
       }
       // ultra/events: APPEND ... ASSIGNING <fs> (a row of a structure only: see method)
-      return [`${t}${tb}.push(${moved(st.value, ctx)});`, `${t}abap.bumpTable(${tb});`, `${t}s.sy.tabix = ${tb}.length;`, ...(st.fs ? [`${t}${ident(st.fs)} = ${boundRow(st.table.type, tb, `${tb}.length - 1`)};`] : []),
+      return [`${t}${tb}.push(${moved(st.value, ctx)});`, `${t}abap.grewTable(${tb});`, `${t}s.sy.tabix = ${tb}.length;`, ...(st.fs ? [`${t}${ident(st.fs)} = ${boundRow(st.table.type, tb, `${tb}.length - 1`)};`] : []),
         ...(st.refInto ? [`${t}${place(st.refInto, ctx)} = ${rowRef(st.table.type, tb, `${tb}.length - 1`)};`] : [])];
     }
     case "concat": {
@@ -669,6 +673,7 @@ function stmtLines(st, ctx, d) {
       const start = st.from ? `Math.max(${expr(st.from, ctx)} - 1, 0)` : "0";
       const limit = st.to ? ` && i${n} < ${expr(st.to, ctx)}` : "";
       const bind = st.fs ? `${ident(st.fs)} = ${boundRow(st.table.type, tb, `i${n}`)}`
+        : st.refInto ? `${place(st.into, ctx)} = ${rowRef(st.table.type, tb, `i${n}`)}`
         : `${place(st.into, ctx)} = ${composite(st.into.type) ? `abap.copy(${tb}[i${n}])` : `${tb}[i${n}]`}`;
       return [
         `${t}{`, `${t}  const save${n} = s.sy.tabix;`, `${t}  s.sy.subrc = 4;`,
@@ -795,7 +800,7 @@ function stmtLines(st, ctx, d) {
     case "insert_table": {
       const tb = place(st.table, ctx);
       const v = `ins${ctx.loop++}`;
-      if (!st.unique) return [`${t}${tb}.push(${moved(st.value, ctx)}); abap.bumpTable(${tb}); s.sy.subrc = 0;`];
+      if (!st.unique) return [`${t}${tb}.push(${moved(st.value, ctx)}); abap.grewTable(${tb}); s.sy.subrc = 0;`];
       return [`${t}{`, `${t}  const ${v} = ${moved(st.value, ctx)};`,
         `${t}  if (${st.keys ? `${tb}.some((r) => ${st.keys.map((k) => `r.${ident(k)} === ${v}.${ident(k)}`).join(" && ")})` : `${tb}.includes(${v})`}) { s.sy.subrc = 4; } else { ${tb}.push(${v}); abap.bumpTable(${tb}); s.sy.subrc = 0; }`, `${t}}`];
     }
