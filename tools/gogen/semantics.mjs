@@ -61,6 +61,8 @@ const EXPECT = {
     JS: "ERROR NOT_COMPILED in ZCL_GOGEN_T_NEWDREF=>RUN: field symbol <T> of a table: the JS emitter holds only rows of structures"},
   // Unmeasured: the same, read through ref->comp only, so IR-JS runs it too.
   ZCL_GOGEN_T_NEWDREFP: "11q/3x11/0",
+  // Unmeasured: ABAP keyword documentation, VALUE with a DDIC table type (#998).
+  ZCL_GOGEN_T_VALDDIC: "3/ac/0",
   // TASK5: initial NUMC(3) and character message fields.
   ZCL_GOGEN_T_MSGINITIAL: "000//////",
   // TASK5 supplied CS oracle; other operators follow SAP character comparison rules.
