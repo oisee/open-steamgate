@@ -1,5 +1,5 @@
 // Conditions over native IR-JS values; recursion stays with the emitter.
-export function emitCondition(c, ctx, {expr, zero, place, ident, cond}) {
+export function emitCondition(c, ctx, {expr, zero, place, ident, cond, keyName}) {
   switch (c.c) {
     case "instance_of": return `((value) => value == null ? ${!!c.initial} : ${c.type.name === "OBJECT" ? "true" : `!!value.constructor?.$is?.has(${JSON.stringify(c.type.name)})`})(${expr(c.x, ctx)})`;
     case "num_data_cmp": return `abap.CmpNumericData(${expr(c.l, ctx)}, ${expr(c.r, ctx)}) ${c.op === "=" ? "===" : c.op === "<>" ? "!==" : c.op} 0`;
@@ -22,7 +22,7 @@ export function emitCondition(c, ctx, {expr, zero, place, ident, cond}) {
     // ultra/events: line_exists( ) (frontend lineExists)
     case "line_exists": {
       const n = ctx.loop++;
-      const keys = c.keys.map((k) => (k.line ? `r${n} === ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} === ${expr(k.value, ctx)}`)).join(" && ");
+      const keys = c.keys.map((k) => (k.line ? `r${n} === ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} === ${expr(k.value, ctx)}`)).join(" && ");
       return `${expr(c.table, ctx)}.some((r${n}) => ${keys})`;
     }
     // two object references (ultra/json refeq; ultra/events: undefined and

@@ -15,6 +15,8 @@ import {emitBuiltinGo} from "./emit-builtins.ts";
 import {I8_OPS, emitPackedInt8, emitPackedComparison} from "./emit-int8.ts";
 import {superClassGo, objectRttiGo, exceptionClass, nativeMessageText} from "./emit-exception.ts";
 import {emitByteStatement} from "./emit-bytes.ts";
+// a table key component; a path for one of a substructure, itab[ inner-name = v ] (#1005)
+/** @param {any} k @returns {string} */ const keyName = (k) => (k.path ? k.path.map((/** @type {string} */ p) => ident(p)).join(".") : ident(k.name));
 // IR -> Go source, for the Go backend spike.
 //
 // Nothing here decides semantics: the IR already says which calculation type
@@ -1212,8 +1214,7 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     case "row_key": {
       const b = place(p.base, ctx);
       const n = Number(ctx.loop); ctx.loop = n + 1;
-      // @ts-expect-error -- abapiti form pending
-      const keys = p.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} == ${expr(k.value, ctx)}`)).join(" && ");
+      const keys = p.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} == ${expr(k.value, ctx)}`)).join(" && ");
       // @ts-expect-error -- abapiti form pending
       return `(${stable(p.base.type) ? "**" : "*"}abap.RowByKey(&${b}, func(r${n} ${stable(p.base.type) ? "*" : ""}${goType(p.type)}) bool { return ${keys} }))`;
     }
@@ -1877,8 +1878,7 @@ const LINES = !env("GOGEN_NOLINE");
       // (ultra/itab: a key may be the line itself; p compares as a number)
       const tb = place(st.table, ctx);
       const cmp = st.keys.map((k) => {
-        // @ts-expect-error -- abapiti form pending
-        const [xv, yv] = k.line ? ["x", "y"] : [`x.${ident(k.name)}`, `y.${ident(k.name)}`];
+        const [xv, yv] = k.line ? ["x", "y"] : [`x.${keyName(k)}`, `y.${keyName(k)}`];
         if (k.type.k === "p") return `if c := abap.CmpP(${xv}, ${yv}); c != 0 { return c ${k.desc ? ">" : "<"} 0 }`;
         return `if ${xv} != ${yv} { return ${xv} ${k.desc ? ">" : "<"} ${yv} }`;
       });
@@ -1916,8 +1916,7 @@ ${t}	}`));
     case "insert_sorted": {
       const tb = place(st.table, ctx);
       const n = ctx.loop++;
-      // @ts-expect-error -- abapiti form pending
-      /** @param {string} r @param {import("./emit-go-types.ts").SortKey} k @returns {string} */ const get = (r, k) => (k.line ? r : `${r}.${ident(k.name)}`);
+      /** @param {string} r @param {import("./emit-go-types.ts").SortKey} k @returns {string} */ const get = (r, k) => (k.line ? r : `${r}.${keyName(k)}`);
       const cmp = st.keys.map((k) => `if a, b := ${get(`r${n}`, k)}, ${get(`v${n}`, k)}; a != b { if a > b { c${n} = 1 } else { c${n} = -1 }; goto done${n} }`);
       // @ts-expect-error -- abapiti form pending
       return [`${t}{`, `${t}	v${n} := ${st.value.e === "lrow" && needsCopy(st.value.type) ? `${cloneName(st.value.type)}(${rowValue(st.table.type, expr(st.value, ctx))})` : copied(st.value.e === "lrow" ? rowValue(st.table.type, expr(st.value, ctx)) : expr(st.value, ctx), st.value.type, st.value)}`, `${t}	pos${n} := len(${tb})`, `${t}	s.Sy.Subrc = 0`,
@@ -2232,7 +2231,7 @@ ${t}	}`));
       const tb = expr(st.table, ctx);
       const n = ctx.loop++;
       // @ts-expect-error -- abapiti form pending
-      const cond = st.keys.map((k) => (k.line ? `${rowValue(st.table.type, `r${n}`)} == ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} == ${expr(k.value, ctx)}`)).join(" && ");
+      const cond = st.keys.map((k) => (k.line ? `${rowValue(st.table.type, `r${n}`)} == ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} == ${expr(k.value, ctx)}`)).join(" && ");
       // @ts-expect-error -- abapiti form pending
       if (st.into?.conv) throw new Error("READ TABLE INTO a work area of another type");
       // @ts-expect-error -- abapiti form pending
@@ -2240,8 +2239,7 @@ ${t}	}`));
       // ultra/events (fix round): a SORTED table, see read_key in frontend.mjs
       if (st.sorted) {
         /** @param {number} j @returns {string} */ const kv = (j) => `k${n}_${j}`;
-        // @ts-expect-error -- abapiti form pending
-        const keyAccess = st.keys.map((k) => (k.line ? `r${n}` : `r${n}.${ident(k.name)}`));
+        const keyAccess = st.keys.map((k) => (k.line ? `r${n}` : `r${n}.${keyName(k)}`));
         const all = keyAccess.map((access, j) => `${access} == ${kv(j)}`).join(" && ");
         const decl = st.keys.flatMap((k, j) => [`${t}\t${kv(j)} := ${expr(k.value, ctx)}`, `${t}\t_ = ${kv(j)}`]);
         const found = [...(bind ? [`${t}\t\t\t${bind}`] : []), `${t}\t\t\ts.Sy.Subrc = 0`, `${t}\t\t\ts.Sy.Tabix = int32(i${n} + 1)`, `${t}\t\t\thit${n} = true`, `${t}\t\t\tbreak`];
@@ -2754,8 +2752,7 @@ ${t}	}`));
     // ultra/events: line_exists( ) (frontend lineExists)
     case "line_exists": {
       const n = Number(ctx.loop); ctx.loop = n + 1;
-      // @ts-expect-error -- abapiti form pending
-      const keys = c.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} == ${expr(k.value, ctx)}`)).join(" && ");
+      const keys = c.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} == ${expr(k.value, ctx)}`)).join(" && ");
       return `func() bool { for _, r${n} := range ${expr(c.table, ctx)} { if ${keys} { return true } }; return false }()`;
     }
     // @ts-expect-error -- abapiti form pending
