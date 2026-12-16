@@ -3966,6 +3966,8 @@ function localInterfaceConstant(id, attr, local, reg) {
     return convert(source(c.body.findDirectExpression(Expressions.Source), ctx, to), to);
   }
   if (c.kw === "VALUE") {
+    const fallback = valueFallback(c, ctx, inferred);
+    if (fallback !== undefined) return fallback;
     const to = namedType(c.typeNode, ctx, inferred);
     // @ts-expect-error -- abapiti form pending
     return valueBody(c.body, to, ctx, c.text);
@@ -4050,7 +4052,7 @@ function localInterfaceConstant(id, attr, local, reg) {
   }
   if (c.kw === "NEW") {
     const to = namedType(c.typeNode, ctx, inferred);
-    if (to.k !== "ref") throw new Unsupported(`NEW of a ${to.k}: ${c.text}`);
+    if (to.k !== "ref") return newData(c, to, ctx);
     if (!ctx.program.wanted.has(to.name)) throw notInProgram(ctx, to.name, `NEW ${to.name}: the class is not compiled in this program`);
     const sig = constructorSignature(ctx, to.name); const given = new Map();
     // @ts-expect-error -- abapiti form pending
@@ -4080,6 +4082,57 @@ function localInterfaceConstant(id, attr, local, reg) {
     return {e: "new", cls: to.name, args, type: to};
   }
   throw new Unsupported(`${c.kw} constructor expression`);
+}
+/**
+ * NEW for a data object (#997): NEW #( v ) where the target is REF TO t, or
+ * NEW t( v ), is a new anonymous data object of type t with the value v (a
+ * structure from its components, a table from its lines, nothing for the
+ * initial value), and the expression is a data reference to it.
+ */
+/** @param {import("./frontend-types.ts").ConstructorItem} c @param {import("./ir.ts").Type} to @param {import("./frontend-types.ts").MethodContext} ctx @returns {import("./frontend-types.ts").ValueExpr} */ function newData(c, to, ctx) {
+  // only NEW #( ) takes its type from a REF TO target; an explicit name is the new object's own type
+  const inner = c.typeNode.concatTokens() === "#" && to.k === "dref" ? to.to : to;
+  if (inner === undefined) throw new Unsupported(`NEW for a generic data reference: ${c.text}`);
+  if (["ref", "exc", "data", "dref"].includes(inner.k)) throw new Unsupported(`NEW of a ${inner.k}: ${c.text}`);
+  // @ts-expect-error -- abapiti form pending
+  /** @type {import("@abaplint/core").Nodes.ExpressionNode | null} */ const body = c.body;
+  /** @type {import("./frontend-types.ts").ValueExpr} */ let value;
+  const params = body?.findDirectExpressions(Expressions.ParameterS) ?? [];
+  // @ts-expect-error -- abapiti form pending
+  /** @type {readonly (import("@abaplint/core").Nodes.ExpressionNode | import("@abaplint/core").Nodes.TokenNode)[]} */ const parts = c.parts ?? [];
+  if (inner.k === "table" && parts.some((p) => isTok(p, "("))) {
+    // NEW #( ( 1 ) ( a = 2 ) ): one line per parenthesis, a value or components
+    /** @type {import("./frontend-types.ts").ValueExpr[]} */ const rows = [];
+    /** @type {(import("@abaplint/core").Nodes.ExpressionNode | import("@abaplint/core").Nodes.TokenNode)[]} */ let line = [];
+    for (const p of parts) {
+      if (isTok(p, "(")) { line = []; continue; }
+      if (!isTok(p, ")")) { line.push(p); continue; }
+      const exprs = line.filter((x) => !isTok(x));
+      if (inner.row.k !== "struct" && exprs.length === 1 && isExpr(exprs[0], Expressions.Source)) {
+        rows.push(convert(source(exprs[0], ctx, inner.row), inner.row));
+      } else if (inner.row.k === "struct" && exprs.every((x) => isExpr(x, Expressions.FieldAssignment))) {
+        rows.push({e: "struct", type: inner.row, fields: exprs.map((x) => {
+          // @ts-expect-error -- abapiti form pending
+          const f = fieldOf(ctx, inner.row, upper(x.findDirectExpression(Expressions.FieldSub).concatTokens()), c.text);
+          // @ts-expect-error -- abapiti form pending
+          return {name: f.name, value: convert(source(x.findDirectExpression(Expressions.Source), ctx, f.type), f.type)};
+        })});
+      } else throw new Unsupported(`NEW table line ${line.map((x) => x.concatTokens()).join(" ")}`);
+    }
+    if (inner.sorted && rows.length > 0) throw new Unsupported(`NEW with rows for a SORTED table: ${c.text}`);
+    value = {e: "table_lit", rows, type: inner};
+  } else if (body === null) value = {e: "zero", type: inner};
+  else if (isExpr(body, Expressions.Source)) value = convert(source(body, ctx, inner), inner);
+  else if (params.length > 0 && inner.k === "struct") {
+    // NEW #( a = 1 b = 2 ): the components come as a parameter list
+    value = {e: "struct", type: inner, fields: params.map((p) => {
+      // @ts-expect-error -- abapiti form pending
+      const f = fieldOf(ctx, inner, upper(p.findDirectExpression(Expressions.ParameterName).concatTokens()), c.text);
+      // @ts-expect-error -- abapiti form pending
+      return {name: f.name, value: convert(source(p.findDirectExpression(Expressions.Source), ctx, f.type), f.type)};
+    })};
+  } else value = valueBody(body, inner, ctx, c.text);
+  return {e: "new_data", value, type: {k: "dref", to: inner}};
 }
 /** @param {unknown} value @returns {boolean} */ const isMethodArray = (value) => Array.isArray(value);
 /** @param {import("@abaplint/core").IInterfaceDefinition | import("@abaplint/core").IClassDefinition} def @returns {readonly import("./frontend-types.ts").MethodDefinition[]} */ function methodDefinitions(def) { const all = def.getMethodDefinitions(); return isMethodArray(all) ? Array.from(/** @type {import("./frontend-types.ts").MethodDefinition[]} */ (/** @type {unknown} */ (all))) : Array.from(all.getAll()); }
@@ -5515,6 +5568,37 @@ function eventInfo(ctx, owner, evName) {
   return withSupplied(ctx.program, `${declaringClass(ctx.reg, clsName, "CONSTRUCTOR", "method") ?? clsName}=>CONSTRUCTOR`, own);
 }
 
+/**
+ * VALUE #( itab[ ... ] OPTIONAL ) and VALUE #( itab[ ... ]-comp DEFAULT d )
+ * (#996): the line (or its component) when the table expression finds one,
+ * else the initial value or d, and never CX_SY_ITAB_LINE_NOT_FOUND. Lowered
+ * as COND with line_exists, so the key values are evaluated for the test and
+ * again for the read. With # and no target type to infer from (an inline
+ * declaration), the type is the type of the table expression.
+ */
+/** @param {import("./frontend-types.ts").ConstructorItem} c @param {import("./frontend-types.ts").MethodContext} ctx @param {import("./ir.ts").Type} [inferred] @returns {import("./frontend-types.ts").ValueExpr | undefined} */ function valueFallback(c, ctx, inferred) {
+  const kids = c.body?.getChildren() ?? [];
+  const optional = kids.length === 2 && isTok(kids[1], "OPTIONAL");
+  const withDefault = kids.length === 3 && isTok(kids[1], "DEFAULT") && isExpr(kids[2], Expressions.Source);
+  if ((!optional && !withDefault) || !isExpr(kids[0], Expressions.Source)) return undefined;
+  const parts = kids[0].findDirectExpression(Expressions.FieldChain)?.getChildren() ?? [];
+  const at = parts.findIndex((p) => isExpr(p, Expressions.TableExpression));
+  if (at < 1) throw new Unsupported(`VALUE with ${optional ? "OPTIONAL" : "DEFAULT"} on something other than a table expression: ${c.text}`);
+  // only the first table expression is tested; a later one that misses would raise
+  if (parts.slice(at + 1).some((p) => isExpr(p, Expressions.TableExpression))) throw new Unsupported(`VALUE with ${optional ? "OPTIONAL" : "DEFAULT"} on a chain of table expressions: ${c.text}`);
+  // the key is evaluated for the test and again for the read
+  const te = parts[at];
+  if (isExpr(te, Expressions.TableExpression) && te.findAllExpressions(Expressions.MethodCallChain).length > 0) throw new Unsupported(`VALUE with ${optional ? "OPTIONAL" : "DEFAULT"} and a call in the key, which would run twice: ${c.text}`);
+  // @ts-expect-error -- abapiti form pending
+  const exists = tableExpressionExists(parts.slice(0, at), parts[at], ctx);
+  const to = c.typeNode.concatTokens() === "#" && inferred === undefined
+    ? source(kids[0], ctx).type
+    : namedType(c.typeNode, ctx, inferred);
+  const read = convert(source(kids[0], ctx, to), to);
+  const otherwise = withDefault ? convert(source(kids[2], ctx, to), to) : null;
+  return {e: "cond", branches: [{cond: exists, value: read}], else: otherwise, type: to};
+}
+
 /** @param {import("@abaplint/core").Nodes.ExpressionNode | null} body @param {import("./ir.ts").Type} to @param {import("./frontend-types.ts").MethodContext} ctx @param {string} text @returns {import("./frontend-types.ts").ValueExpr} */ function valueBody(body, to, ctx, text) {
   if (to.k === "table") {
     // VALUE #( ( ... ) ( ... ) ): one row per line, a structure or one value
@@ -5683,18 +5767,17 @@ const FUNCTIONS = {
     // @ts-expect-error -- abapiti form pending
     return {e: "random", min: convert(source(arg("MIN"), ctx, I), I), max: convert(source(arg("MAX"), ctx, I), I), type: I};
   }
-  if (isExpr(kids[0], Expressions.NewObject)) {
-    if (kids.length !== 1) throw new Unsupported(`a call on a new object: ${chainText}`);
+  // NEW x( )->m( ) goes on below as a chain whose receiver is the new object (#540)
+  if (isExpr(kids[0], Expressions.NewObject) && kids.length === 1) {
     const nk = kids[0].getChildren();
     const body = nk.slice(3, -1).find((c) => !isTok(c)) ?? null;
     // @ts-expect-error -- abapiti form pending
-    return constructor({kw: "NEW", typeNode: nk[1], body, text: chainText}, ctx, hint);
+    return constructor({kw: "NEW", typeNode: nk[1], body, parts: nk.slice(3, -1), text: chainText}, ctx, hint);
   }
   if (isExpr(kids[0], Expressions.Cast)) {
     if (kids.length !== 1) throw new Unsupported(`a call on a CAST result: ${chainText}`);
     const ck = kids[0].getChildren();
     const body = ck.slice(3, -1).find((c) => isExpr(c, Expressions.Source));
-    // @ts-expect-error -- abapiti form pending
     return constructor({kw: "CAST", typeNode: ck[1], body, text: chainText}, ctx, hint);
   }
   /** @type {import("./frontend-types.ts").ValueExpr | null} */ let receiver = null;
@@ -5720,15 +5803,16 @@ const FUNCTIONS = {
   } else if (kids.length === 3 && upper(kids[0].concatTokens()) === "ME" && isTok(kids[1], "->")) {
     // @ts-expect-error -- abapiti form pending
     mc = kids[2];
-  } else if (kids.length === 3 && isTok(kids[1], "->") && isExpr(kids[2], Expressions.MethodCall) && !isExpr(kids[0], Expressions.MethodCall)) {
+  } else if (kids.length === 3 && isTok(kids[1], "->") && isExpr(kids[2], Expressions.MethodCall) && !isExpr(kids[0], Expressions.MethodCall) && !isExpr(kids[0], Expressions.NewObject)) {
     receiver = isExpr(kids[0], Expressions.FieldChain) || isExpr(kids[0], Expressions.SourceField) ? fieldChain(kids[0], ctx) : null;
     if (receiver === null || receiver.type.k !== "ref") throw new Unsupported(`call through ${kids[0].concatTokens()}`);
     if (!receiver.type.intf && !ctx.program.wanted.has(receiver.type.name)) throw notInProgram(ctx, receiver.type.name, `call on a ${receiver.type.name}, which is not compiled in this program`);
     owner = receiver.type.name;
     mc = kids[2];
-  } else if ((kids.length > 3 || isExpr(kids[0], Expressions.MethodCall)) && isTok(kids[kids.length - 2], "->") && isExpr(kids[kids.length - 1], Expressions.MethodCall)) {
+  } else if ((kids.length > 3 || isExpr(kids[0], Expressions.MethodCall) || isExpr(kids[0], Expressions.NewObject)) && isTok(kids[kids.length - 2], "->") && isExpr(kids[kids.length - 1], Expressions.MethodCall)) {
     // a->b( )->c( ): the receiver is what the chain before the last -> returns;
-    // so is m( )->n( ) and zif_x~m( )->n( ), whose head is a call on me
+    // so is m( )->n( ) and zif_x~m( )->n( ), whose head is a call on me, and
+    // NEW x( )->m( ), whose head is the new object
     const head = kids.slice(0, -2);
     receiver = call(chain, ctx, false, undefined, head);
     if (receiver.type.k !== "ref") throw new Unsupported(`call through a ${receiver.type.k}: ${chainText}`);
@@ -6178,7 +6262,7 @@ const FUNCTIONS = {
     // ultra/itab: an operand of generic arithmetic, read into one calculation type
     if (GEN_CALC && (["i", "int8", "f"].includes(to.k) || (to.k === "p" && to.calc))) return {e: "unwrap_calc", x: expr, type: to};
     // @ts-expect-error -- abapiti form pending
-    if (!["string", "c", "i", "d", "t", "p"].includes(to.k) || to.calc) throw new Unsupported(`a generic value moved into a ${to.k}`);
+    if (!["string", "c", "i", "int8", "f", "x", "xstring", "d", "t", "p"].includes(to.k) || to.calc) throw new Unsupported(`a generic value moved into a ${to.k}`);
     return {e: "unwrap", x: expr, type: to};
   }
   const from = expr.type;
@@ -6553,14 +6637,20 @@ const FUNCTIONS = {
   const fk = fc?.getChildren() ?? [];
   const te = fk.at(-1);
   if (!fc || !isExpr(te, Expressions.TableExpression)) throw new Unsupported(`line_exists form: ${chain.concatTokens()}`);
-  const table = fk.length === 2 ? sourceOperand(fk[0], ctx) : fieldChainParts(fk.slice(0, -1), () => fk.slice(0, -1).map((k) => k.concatTokens()).join(""), ctx);
-  if (table.type.k !== "table") throw new Unsupported("line_exists of a non-table");
+  return tableExpressionExists(fk.slice(0, -1), te, ctx);
+}
+
+/** whether a table expression finds a line: the table is the chain in front of
+ * it, the keys as in line_exists */
+/** @param {readonly (import("@abaplint/core").Nodes.ExpressionNode | import("@abaplint/core").Nodes.TokenNode)[]} head @param {import("@abaplint/core").Nodes.ExpressionNode} te @param {import("./frontend-types.ts").MethodContext} ctx @returns {import("./ir.ts").Condition} */ function tableExpressionExists(head, te, ctx) {
+  const table = head.length === 1 ? sourceOperand(head[0], ctx) : fieldChainParts(head, () => head.map((k) => k.concatTokens()).join(""), ctx);
+  if (table.type.k !== "table") throw new Unsupported("table expression on a non-table");
   const inner = te.getChildren().filter((c) => !isTok(c, "[") && !isTok(c, "]"));
   /** @type {import("./ir.ts").TableKey[]} */ const keys = [];
   for (let i = 0; i < inner.length; i += 3) {
     const comp = inner[i];
     if (!isExpr(comp, Expressions.ComponentChainSimple) || !isTok(inner[i + 1], "=") || !isExpr(inner[i + 2], Expressions.Source)) {
-      throw new Unsupported(`line_exists key form: ${te.concatTokens()}`);
+      throw new Unsupported(`table expression key form: ${te.concatTokens()}`);
     }
     const cname = upper(comp.concatTokens());
     if (cname === "TABLE_LINE") keys.push({line: true, value: convert(source(inner[i + 2], ctx, table.type.row), table.type.row)});
@@ -6569,7 +6659,7 @@ const FUNCTIONS = {
       keys.push({name: f.name, value: convert(source(inner[i + 2], ctx, f.type), f.type)});
     }
   }
-  if (keys.length === 0) throw new Unsupported(`line_exists key form: ${te.concatTokens()}`);
+  if (keys.length === 0) throw new Unsupported(`table expression key form: ${te.concatTokens()}`);
   return {c: "line_exists", table, keys};
 }
 
