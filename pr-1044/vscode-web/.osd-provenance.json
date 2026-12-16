@@ -4,7 +4,7 @@
   "files": {
     "CHANGELOG.md": "3f58b31ca5269f37cfbb1db921ee19cdb64f867d27d0f88f01cd82c3e8bd8f0a",
     "README.md": "51610c4104dcc59c180e073d246f8a19aa65d336f8f2dbfda6c1366903abd338",
-    "dist/web/.osd-provenance.json": "1876676e7a411ef83140e3c6bf8e4198c8fdf2c73997350c3e216d881e487d4d",
+    "dist/web/.osd-provenance.json": "bb74aa0d3f08d259ebf4e227ffd52a334080d20e7bd8fdf17be7c1432806e448",
     "dist/web/app/Component.js": "20be20c142b6e50933603329fcf880590b8461bc9941512090d443a6dc5ae488",
     "dist/web/app/analytics/Component.js": "b83568419df2310442baca5ff3340d252630cbcaa21844c1830e4013b2ea3522",
     "dist/web/app/analytics/annotations/annotations.xml": "503ab445c00a46828d59388a86f6ab4b39dd10a9b6837b01ba924a7529e70428",
@@ -145,7 +145,7 @@
     "dist/web/app/zvdb/quality/manifest.json": "5b7b8d7358558eaa93f888c452173d6a8aa020fdc8e3de80e23be66d93b85331",
     "dist/web/app/zvdb/quality.json": "5800f8027da653eed074e92b5e557a58aac46ec4b26e5bb8bc5dd6bc10a0167d",
     "dist/web/duckdb-mvp.wasm": "45d72a81fba8e57693d890da837c7041310e385e75619a8559839b15388dfe97",
-    "dist/web/extension.js": "a99d724980244eb7ebd95d81db754d531ccb535302b478aceb4f1e9c0742a001",
+    "dist/web/extension.js": "f9d0f2c60ce5bf1f2bfc509afa8fd28e7028d2d726bae0ed829bb11fb6d8f01c",
     "dist/web/media/zlsd-music.w3mi.data.m4a": "746357151e1329b4592c687887df8afa0506eddaeb13dc6019baea375c27632a",
     "dist/web/media/zlsd-show.w3mi.data.gz": "15fc7d7481e35aa4d42adcd30a05771aaa291e0b0312ddcea65c1f1a457629b7",
     "dist/web/media/zo4d_00_sales@252epng.w3mi.data.png": "afbe0fcc94b2eaf9bf3c13b35834c13cd001848ebc37de45aa156919fbf44925",
@@ -308,7 +308,7 @@
     "walkthrough/try-it.md": "aac6258ab6f14560e66bfb3e834ac8cabe493a3e42fd42252bddc3541b33f896",
     "walkthrough/where-things-live.md": "e862db4bbd160a36b09bd20f04aa126f794ad7fe1d00c9505bdef2f1f9c8c670"
   },
-  "generation": "9a08464d589e5146",
+  "generation": "8ade756cee5458a5",
   "systemDigest": null,
   "systemPrivate": false,
   "inputs": [
