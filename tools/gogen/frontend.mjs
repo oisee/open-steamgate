@@ -1988,7 +1988,7 @@ function compiledFunctionCall(node, ctx, text, name) {
     const target = lvalue(node.findDirectExpression(Expressions.Target), ctx);
     if (target.type.k !== "dref") throw new Unsupported(`GET REFERENCE INTO a ${target.type.k}`);
     // @ts-expect-error -- abapiti form pending
-    return {s: "get_ref", target, value: convert(source(node.findDirectExpression(Expressions.Source), ctx), {k: "data"})};
+    return {s: "get_ref", target, value: convert(heldRow(source(node.findDirectExpression(Expressions.Source), ctx)), {k: "data"})};
   }
   // DESCRIBE FIELD x TYPE k: the type kind (cl_abap_typedescr=>typekind_*)
   if (isStmt(node, Statements.Describe)) {
@@ -3992,6 +3992,20 @@ function localInterfaceConstant(id, attr, local, reg) {
 /* ------------------------------------------------------------- constructors */
 
 
+// A reference to a table row (REF #( itab[ n ] ), GET REFERENCE OF itab[ k = v ])
+// is the row's own and must survive rows added after it (#992): a table of
+// structures then holds its rows by address, as for ASSIGNING; the emitters
+// make it a checked row reference (abap.RowRef / RowDataRef, abap.cell /
+// rowCell), so it dumps once its row is deleted.
+/** @param {import("./frontend-types.ts").ValueExpr} value @returns {import("./frontend-types.ts").ValueExpr} */ function heldRow(value) {
+  // @ts-expect-error -- abapiti form pending
+  if ((value.e === "row" || value.e === "row_key") && value.base.type.k === "table" && value.base.type.row.k === "struct") {
+    // @ts-expect-error -- abapiti form pending
+    /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = value.base.type; tableType.stable = true;
+  }
+  return value;
+}
+
 /** @param {import("./frontend-types.ts").ConstructorItem} c @param {import("./frontend-types.ts").MethodContext} ctx @param {import("./ir.ts").Type} [inferred] @returns {import("./frontend-types.ts").ValueExpr} */ function constructor(c, ctx, inferred) {
   if (c.kw === "CONV") {
     const to = namedType(c.typeNode, ctx, inferred);
@@ -4114,6 +4128,19 @@ function localInterfaceConstant(id, attr, local, reg) {
       return {dir: "importing", byValue: p.byValue, type: p.type, value: convert(source(src, ctx, p.type), p.type)};
     });
     return {e: "new", cls: to.name, args, type: to};
+  }
+  if (c.kw === "REF") {
+    // REF #( dobj ) / REF type( dobj ) (#992): a data reference to dobj itself,
+    // as GET REFERENCE OF dobj; for a table expression, to the table line
+    // (ABAP keyword documentation, REF constructor operator)
+    if (!c.body || !isExpr(c.body, Expressions.Source)) throw new Unsupported(`REF form: ${c.text}`);
+    const value = heldRow(source(c.body, ctx));
+    if (!PLACES.has(value.e)) throw new Unsupported(`REF of something that is not a data object: ${c.text}`);
+    const named = c.typeNode.concatTokens() === "#" ? undefined : namedType(c.typeNode, ctx, inferred);
+    /** @type {import("./ir.ts").Type} */ const to = named?.k === "dref" ? (named.to ?? {k: "data"}) : value.type;
+    if (named !== undefined && named.k !== "dref") throw new Unsupported(`REF ${c.typeNode.concatTokens()}: not a data reference type`);
+    if (to.k !== "data" && !sameType(to, value.type)) throw new Unsupported(`REF to another type than its operand: ${c.text}`);
+    return {...convert(value, {k: "data"}), type: named ?? {k: "dref", to: value.type}};
   }
   throw new Unsupported(`${c.kw} constructor expression`);
 }

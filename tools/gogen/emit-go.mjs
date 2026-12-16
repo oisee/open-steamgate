@@ -7,6 +7,7 @@ export {typeName, funcName} from "./go-symbols.mjs";
 import {localConstant, localConstantDeclarations} from "./emit-local-constants.ts";
 import {constructorFactories} from "./emit-constructors.ts";
 import {analyzeTableMoves} from "./emit-table-move.ts";
+import {irChildren} from "./ir-children.ts";
 import {omittedFactoryCall} from "./frontend.mjs";
 import {sinkLocals, generatedBindings} from "./sink-locals.ts";
 import {analyzeOwnership} from "./frontend-owned.ts";
@@ -91,6 +92,16 @@ const GO_RESERVED = new Set(("break default func interface select case defer go 
 /** @param {import("./emit-go-types.ts").Type} table @param {string} item @returns {string} */ const rowAddress = (table, item) => stable(table) ? item : `&${item}`;
 /** @param {import("./emit-go-types.ts").Type} table @param {string} value @returns {string} */ const rowStored = (table, value) => stable(table) ? `abap.Ptr(${value})` : value;
 /** @param {import("./emit-go-types.ts").TableType} table @param {string} tb @param {string} item @returns {string} */ const rowRef = (table, tb, item) => stable(table) ? `abap.RowRef(&${tb}, ${item}, ${desc(table.row)})` : `abap.Data{P: &${item}, T: ${desc(table.row)}}`;
+// a reference to a table row (#992): the checked one LOOP ... REFERENCE INTO binds
+/** @param {any} x @param {import("./emit-go-types.ts").Context} ctx @returns {string} */ function rowWrap(x, ctx) {
+  const b = place(x.base, ctx);
+  const n = Number(ctx.loop); ctx.loop = n + 1;
+  const held = stable(x.base.type) ? "*" : "";
+  // @ts-expect-error -- abapiti form pending
+  const keys = x.e === "row_key" ? x.keys.map((k) => (k.line ? `${held}r${n} == ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} == ${expr(k.value, ctx)}`)).join(" && ") : "";
+  const index = x.e === "row" ? `abap.Idx(len(${b}), ${expr(x.index, ctx)})` : `abap.RowIndexByKey(&${b}, func(r${n} ${held}${goType(x.type)}) bool { return ${keys} })`;
+  return `func() abap.Data { at${n} := ${index}; return ${loopRef(x.base.type, b, `at${n}`)} }()`;
+}
 // LOOP ... REFERENCE INTO (#993): a held row's own reference; an elementary
 // row of a plain slice is checked as an ASSIGNING binding is (RowDataRef)
 /** @param {import("./emit-go-types.ts").TableType} table @param {string} tb @param {string} index @returns {string} */ const loopRef = (table, tb, index) => stable(table) ? rowRef(table, tb, `${tb}[${index}]`) : `abap.RowDataRef(&${tb}, int(${index}), ${desc(table.row)})`;
@@ -343,7 +354,14 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     // @ts-expect-error -- abapiti form pending
     const table = (/** @type {import("./emit-go-types.ts").WalkNode} */ (v)).table?.type;
     if (table?.stable && table.row.go) STABLE_ROWS.add(table.row.go);
-    for (const key of ["body", "branches", "cases", "catches", "else", "then", "cleanup"]) collectStable((/** @type {import("./emit-go-types.ts").WalkNode} */ (v))[key]);
+    // a reference to a table row taken inside an expression (REF #( itab[ 1 ] ),
+    // GET REFERENCE OF itab[ k = v ], #992) holds the rows of that table type
+    // too, wherever else the type is used (critic round 2 on #1040)
+    // @ts-expect-error -- abapiti form pending
+    const base = (v.e === "row" || v.e === "row_key") ? v.base?.type : undefined;
+    if (base?.stable && base.row?.go) STABLE_ROWS.add(base.row.go);
+    // @ts-expect-error -- abapiti form pending
+    for (const child of irChildren(v)) collectStable(child);
   };
   for (const cls of /** @type {readonly import("./emit-go-types.ts").Class[]} */ (program.classes ?? program)) for (const method of cls.methods ?? []) collectStable(method.body);
   exportedFields = Boolean(layers);
@@ -2561,7 +2579,7 @@ ${t}	}`));
       return `func() ${goType(e.type)} { switch ${sel} { ${arms.join("; ")} }; panic(abap.NotCompiled("arithmetic", ${JSON.stringify(`calculation type of ${e.text} with these operands: not measured`)})) }()`;
     }
     // @ts-expect-error -- abapiti form pending
-    case "wrap": return `abap.Data{P: ${addressable(e.x) ? `&${place(e.x, ctx)}` : `abap.Ptr(${expr(e.x, ctx)})`}, T: ${desc(e.x.type)}}`;
+    case "wrap": return (e.x.e === "row" || e.x.e === "row_key") && addressable(e.x) ? rowWrap(e.x, ctx) : `abap.Data{P: ${addressable(e.x) ? `&${place(e.x, ctx)}` : `abap.Ptr(${expr(e.x, ctx)})`}, T: ${desc(e.x.type)}}`;
     case "unwrap": return unwrapTo(e.type, expr(e.x, ctx));
     case "unwrap_chars": return `abap.DataChars(${expr(e.x, ctx)})`;
     case "fae_row": return `fae${e.n}`;
