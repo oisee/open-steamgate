@@ -144,6 +144,7 @@ function bind(p, ctx) {
       case "var": case "attr": case "static": case "const": return place(q, ctx);
       case "field": return `${path(q.base)}.${ident(q.name)}`;
       case "fs": return cap(ident(q.name));
+      case "deref": return `${cap(`abap.deref(${expr(q.base, ctx)}, ${JSON.stringify(q.text)})`)}.value`;
       case "refattr": return `${cap(q.kernelRtti ? `abap.objectRttiRead(${expr(q.base, ctx)}, ${JSON.stringify(q.name)})` : (q.base.type.intf || exceptionClass(BYNAME.get(q.base.type.name), BYNAME)) ? `abap.exceptionRead(${expr(q.base, ctx)}, ${JSON.stringify(q.name)})` : expr(q.base, ctx))}.${ident(q.name)}`;
       case "row": {
         const b = cap(path(q.base));
@@ -311,6 +312,7 @@ function place(p, ctx) {
     }
     case "field": return `${["var", "attr", "static", "field", "fs", "row", "row_key", "refattr", "const"].includes(p.base.e) ? place(p.base, ctx) : `(${expr(p.base, ctx)})`}.${ident(p.name)}`;
     case "dref_field": return `${expr(p.base, ctx)}.get().${ident(p.name)}`;
+    case "deref": return `abap.deref(${expr(p.base, ctx)}, ${JSON.stringify(p.text)}).value`;
     case "fs": return p.type.k === "struct" || p.type.k === "data" ? ident(p.name) : `${ident(p.name)}.get()`;
     case "refattr": return `${p.kernelRtti ? `abap.objectRttiRead(${expr(p.base, ctx)}, ${JSON.stringify(p.name)})` : (p.base.type.intf || exceptionClass(BYNAME.get(p.base.type.name), BYNAME)) ? `abap.exceptionRead(${expr(p.base, ctx)}, ${JSON.stringify(p.name)})` : expr(p.base, ctx)}.${ident(p.name)}`;
     case "row_key": {
@@ -973,7 +975,7 @@ function expr(e, ctx) {
   switch (e.e) {
     case "static": return place(e, ctx);
     case "dyn_result": return "$dynValue";
-    case "var": case "attr": case "field": case "fs": case "row": case "row_key": case "refattr": case "dref_field": return place(e, ctx);
+    case "var": case "attr": case "field": case "fs": case "row": case "row_key": case "refattr": case "dref_field": case "deref": return place(e, ctx);
     case "zero": return zero(e.type);
     case "case_fn": return `abap.${e.upper ? "ToUpper" : "ToLower"}(${expr(e.x, ctx)})`;
     case "table_lit": return `[${e.rows.map((r) => moved(r, ctx)).join(", ")}]`;

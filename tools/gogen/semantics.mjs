@@ -50,6 +50,10 @@ const EXPECT = {
   ZCL_GOGEN_T_MOVCLR: "clear:3,0 append:1,9 delete:2,2 free:4,2,8 deep:6,10 component:14,16 object:18,19 loop:11,2,13",
   // Unmeasured: ABAP value semantics; a forwarded row reference must not alias the copy.
   ZCL_GOGEN_T_MOVFWD: "1",
+  // Unmeasured: ABAP keyword documentation, dereferencing operator ->* (#1011, #537).
+  ZCL_GOGEN_T_DEREF: "hi/13/hi/eq/ho/5/7x/9y",
+  // Unmeasured: ABAP keyword documentation, ->* as a statement target (#537).
+  ZCL_GOGEN_T_DEREFW: "ab/2/[]/7",
   // TASK5: initial NUMC(3) and character message fields.
   ZCL_GOGEN_T_MSGINITIAL: "000//////",
   // TASK5 supplied CS oracle; other operators follow SAP character comparison rules.
@@ -116,7 +120,9 @@ const EXPECT = {
   // the primary table key only): hashed one-field key, hashed two-field key,
   // sorted unique key; the ADT front needs the hashed form (adt-i5, 10-08).
   ZCL_GOGEN_T_DELFROM: "0/1/4/1/b/0/21a2a/0/ac",
-  ZCL_GOGEN_T_COPYDREF: {Go: "ERROR NOT_COMPILED in ZCL_GOGEN_T_COPYDREF=>RUN (zcl_gogen_t_copydref.clas.abap:19): target lr->* at zcl_gogen_t_copydref.clas.abap:19", JS: "ERROR NOT_COMPILED in ZCL_GOGEN_T_COPYDREF=>RUN (zcl_gogen_t_copydref.clas.abap:19): target lr->*"},
+  // Unmeasured: ABAP value semantics; lr->* = src copies, so a change through
+  // a row of lr->* leaves src as it was (compiled since #1011/#537).
+  ZCL_GOGEN_T_COPYDREF: "1",
   ZCL_GOGEN_T_SCALARBIND: {Go: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation at zcl_gogen_t_scalarbind.clas.abap:18", JS: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation"},
   ZCL_GOGEN_T_REBIND: {Go: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation at zcl_gogen_t_rebind.clas.abap:18", JS: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation"},
   ZCL_GOGEN_T_INITBIND: {Go: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row at zcl_gogen_t_initbind.clas.abap:14", JS: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation"},
@@ -675,10 +681,9 @@ const EXPECT = {
   // backends refuse the loop
   ZCL_GOGEN_T_SECKEYQ: {Go: "ERROR NOT_COMPILED in ZCL_GOGEN_T_SECKEYQ=>RUN (zcl_gogen_t_seckeyq.clas.abap:29): LOOP ... USING KEY whose body changes the table: APPEND ls2 TO gt. at zcl_gogen_t_seckeyq.clas.abap:29",
     JS: "ERROR NOT_COMPILED in ZCL_GOGEN_T_SECKEYQ=>RUN (zcl_gogen_t_seckeyq.clas.abap:29): LOOP ... USING KEY whose body changes the table: APPEND ls2 TO gt."},
-  // LOOP AT ref->* ASSIGNING <typed>: A4H the same day; the JS emitter binds
-  // no typed field symbol over generic rows (as ASSIGN ref->* TO <typed>)
-  ZCL_GOGEN_T_DREFLOOP: {Go: "1:1/a,2:2/b,10,20,",
-    JS: "ERROR NOT_COMPILED in LOOP AT lr->* ASSIGNING <ls>.: a typed field symbol over generic rows is Go-only"},
+  // LOOP AT ref->* ASSIGNING <typed>: A4H the same day. A reference typed with
+  // a table type loops over that table, on JS too (#1011)
+  ZCL_GOGEN_T_DREFLOOP: "1:1/a,2:2/b,10,20,",
   // cl_abap_typedescr=>describe_by_data (ultra/json, a host function in Go,
   // emit-go nativeRttiData): A4H 2026-09-24 ran this class under the name
   // ZCL_GOGEN_T_SECKEY (the name in the absolute names replaced). What the

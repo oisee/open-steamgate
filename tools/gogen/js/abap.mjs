@@ -948,6 +948,14 @@ export function bumpTable(table) {
   const version = tableVersions.get(table);
   if (version !== undefined) tableVersions.set(table, version + 1);
 }
+/** ref->* (#1011, #537): the data object a typed data reference points to,
+ * as a slot every statement can read and write (`abap.deref(r, t).value`);
+ * an initial reference is the runtime error DATREF_NOT_ASSIGNED */
+export function deref(r, text) {
+  if (r === null || r === undefined) throw new AbapError("DATREF_NOT_ASSIGNED", text);
+  return {get value() { return r.get(); }, set value(v) { r.set(v); }};
+}
+
 export function bindRow(current, index) {
   const table = current();
   const version = tableVersion(table);
