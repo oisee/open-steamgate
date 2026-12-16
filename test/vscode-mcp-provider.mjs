@@ -36,15 +36,21 @@ describe("vscode: the MCP server the extension offers", () => {
     const settings = {url: "http://localhost:3030", "mcp.enabled": true, "mcp.vsp": join(dir, "vsp")};
     const vscode = {
       lm: {registerMcpServerDefinitionProvider: (id, p) => { provider = p; expect(id).to.equal("osd.mcp"); return {dispose() {}}; }},
-      McpStdioServerDefinition: class { constructor(label, command, args) { Object.assign(this, {label, command, args}); } },
+      McpStdioServerDefinition: class { constructor(label, command, args, env) { Object.assign(this, {label, command, args, env}); } },
+      Uri: {file: (p) => ({fsPath: p})},
       EventEmitter: class { constructor() { this.event = () => {}; } fire() { fired++; } dispose() {} },
       workspace: {
         getConfiguration: () => ({get: (key, fallback) => settings[key] ?? fallback}),
         onDidChangeConfiguration: (f) => { listener = f; return {dispose() {}}; },
       },
     };
-    registerMcpProvider(vscode, {subscriptions: []});
-    expect(provider.provideMcpServerDefinitions()[0].args[1]).to.equal("http://localhost:3030");
+    registerMcpProvider(vscode, {subscriptions: [], globalStorageUri: {fsPath: dir}});
+    const [first] = provider.provideMcpServerDefinitions();
+    expect(first.args[1]).to.equal("http://localhost:3030");
+    // a home and a folder of its own: no ~/.vsp.json, no .env, no SAP_* of the shell
+    expect(first.env.HOME).to.equal(join(dir, "vsp-home"));
+    expect(first.env.SAP_PASSWORD).to.equal(null);
+    expect(first.cwd.fsPath).to.equal(join(dir, "vsp-home"));
     settings.url = "http://localhost:3101";
     listener({affectsConfiguration: (k) => k === "osd.url"});
     expect(fired).to.equal(1);

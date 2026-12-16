@@ -48,6 +48,17 @@ function vspDefinition({url, vsp, env = process.env, platform = process.platform
   };
 }
 
+/** The environment vsp starts in: a home and a working folder of its own.
+ * vsp reads ~/.vsp.json and a .env in its working folder, and either can
+ * pin a real system, whose identity check then refuses the local logon
+ * (tools/adt-lifecycle-vsp.mjs starts it the same way, for the same reason).
+ * SAP_* variables inherited from the shell are removed for the same reason:
+ * null unsets a variable in an MCP server definition. */
+const INHERITED_LOGON = ["SAP_URL", "SAP_USER", "SAP_PASSWORD", "SAP_CLIENT", "SAP_LANGUAGE", "SAP_SYSTEM"];
+function vspEnvironment(home) {
+  return {HOME: home, USERPROFILE: home, ...Object.fromEntries(INHERITED_LOGON.map((k) => [k, null]))};
+}
+
 /** Register the provider (a no-op where the API is absent: vscode.dev, an
  * older VS Code). Returns a disposable. */
 function registerMcpProvider(vscode, context, output) {
@@ -67,7 +78,11 @@ function registerMcpProvider(vscode, context, output) {
         if (asked && !warned) { warned = true; output?.appendLine(`osd mcp: osd.mcp.vsp is "${asked}", which is not an executable file or a command on PATH`); }
         return [];
       }
-      return [new vscode.McpStdioServerDefinition(def.label, def.command, def.args)];
+      const home = path.join(context?.globalStorageUri?.fsPath ?? require("node:os").tmpdir(), "vsp-home");
+      try { fs.mkdirSync(home, {recursive: true}); } catch { /* vsp then reports it */ }
+      const server = new vscode.McpStdioServerDefinition(def.label, def.command, def.args, vspEnvironment(home));
+      if (vscode.Uri?.file) server.cwd = vscode.Uri.file(home);
+      return [server];
     },
   };
   const registration = vscode.lm.registerMcpServerDefinitionProvider(PROVIDER_ID, provider);
@@ -79,4 +94,4 @@ function registerMcpProvider(vscode, context, output) {
   return disposable;
 }
 
-module.exports = {PROVIDER_ID, findExecutable, vspDefinition, registerMcpProvider};
+module.exports = {PROVIDER_ID, findExecutable, vspDefinition, vspEnvironment, registerMcpProvider};
