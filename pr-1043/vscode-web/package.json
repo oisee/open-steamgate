@@ -97,6 +97,12 @@
     "onView:osdJobs"
   ],
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "osd.mcp",
+        "label": "Open Steamgate"
+      }
+    ],
     "languages": [
       {
         "id": "abap",
@@ -131,6 +137,16 @@
           "type": "string",
           "default": "http://localhost:3030",
           "description": "The listener of a running osd (npm start, build/osd up). Set automatically to the launched instance's own address while B0 (osd.start) is running one."
+        },
+        "osd.mcp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Offer AI assistants in this window an MCP server for the running system: vsp against `osd.url`, if vsp is installed. See the README, \"AI assistants and MCP\"."
+        },
+        "osd.mcp.vsp": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The vsp executable: a path, or a command on PATH. Empty means `vsp` on PATH."
         },
         "osd.home": {
           "type": "string",
