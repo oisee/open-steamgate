@@ -1,7 +1,7 @@
 // @ts-check
 import {Nodes, Expressions, Unsupported, I, F, INT8, P31, S, C, X, XS, EXC,
   isExpr, upper, numeric, charlike} from "./frontend-base.mjs";
-import {BIT_OPS, call, cond, constructor, convert, defaultValue, descrAttr, fieldChain,
+import {BIT_OPS, call, cond, constructor, convert, defaultValue, derefOf, descrAttr, fieldChain,
   findAttribute, genericArith, hasArith, hasBitOp, hasPow, items, leafTypes, template} from "./frontend.mjs";
 import {fieldOf} from "./frontend-types-signatures.mjs";
 import {textLiteral} from "./frontend-literals.ts";
@@ -118,6 +118,8 @@ import {textLiteral} from "./frontend-literals.ts";
     // @ts-expect-error -- abapiti form pending
     let v = sourceOperand(item.node, ctx, t === undefined ? item.hint : t);
     if (item.comps) v = componentsOf(v, item.comps, ctx);
+    // @ts-expect-error -- abapiti form pending
+    if (item.deref) v = derefOf(v, item.node.concatTokens());
     // Byte, date and time operands enter arithmetic through their integer
     // value (dates in days, times in seconds), before the calculation type.
     if (t !== undefined && ["x", "xstring", "d", "t"].includes(v.type.k) && !["x", "xstring", "i"].includes(t.k)) v = convert(v, I);

@@ -36,7 +36,7 @@ export function sourceOwnershipSafety(reg: Registry, collect?: (name: string, va
 
 type TruthResult = boolean | '' | 0 | null | undefined;
 
-const places = new Set(["var", "attr", "static", "field", "fs", "row", "row_key", "refattr", "dref_field"]);
+const places = new Set(["var", "attr", "static", "field", "fs", "row", "row_key", "refattr", "dref_field", "deref"]);
 const sourceOwner = (cls: Partial<ClassName>): string => cls.name!.startsWith("FUGR:") ? cls.name!.slice(5) : cls.name!.split(":")[0];
 const localKey = (cls: Partial<ClassName>, m: Partial<Pick<Method, "name">>): string => `${cls.name}|${m.name ?? "CONSTRUCTOR"}`;
 const methods = (cls: Class): readonly Method[] => [...cls.methods, ...(cls.constructor ? [cls.constructor] : [])];

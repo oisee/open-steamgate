@@ -165,7 +165,7 @@ const GO_RESERVED = new Set(("break default func interface select case defer go 
   // @ts-expect-error -- abapiti form pending
   return CLONES.get(key).name;
 }
-const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key", "refattr", "dref_field"]);
+const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key", "refattr", "dref_field", "deref"]);
 /** a value moved out of a place: a table (or a structure holding one) is copied */
 /** one condition of an internal table's WHERE over the row `row`
  * (ultra/itab: a nested component and IS [NOT] INITIAL read through fx) */
@@ -1188,6 +1188,7 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     case "sy": return p.field === "Msgno" ? `(*s.Sy.MessageNumber())` : `s.Sy.${p.field}`;
     case "field": return `${PLACES.has(p.base.e) || p.base.e === "const" ? place(p.base, ctx) : `(${expr(p.base, ctx)})`}.${ident(p.name)}`;
     case "dref_field": return `abap.DerefAs[${goType(p.struct)}](${expr(p.base, ctx)}, ${JSON.stringify(`->${p.name}`)}).${ident(p.name)}`;
+    case "deref": return `(*abap.DerefAs[${goType(p.type)}](${expr(p.base, ctx)}, ${JSON.stringify(p.text)}))`;
     case "fs": return p.type.k === "data" ? ident(p.name) : p.type.k === "struct" ? `(*${ident(p.name)})` : `(*abap.CheckedRowPtr(${ident(p.name)}))`;
     case "refattr": {
       // @ts-expect-error -- abapiti form pending
@@ -2410,7 +2411,7 @@ ${t}	}`));
   switch (e.e) {
     case "static": return place(e, ctx);
     case "dyn_result": return `abap.Cast[${goType(e.type)}](dynValue)`;
-    case "var": case "attr": case "field": case "fs": case "row": case "row_key": case "refattr": case "dref_field": return place(e, ctx);
+    case "var": case "attr": case "field": case "fs": case "row": case "row_key": case "refattr": case "dref_field": case "deref": return place(e, ctx);
     case "zero": return zero(e.type) === "nil" ? `(${goType(e.type)})(nil)` : zero(e.type);
     case "case_fn": return `abap.${e.upper ? "ToUpper" : "ToLower"}(${expr(e.x, ctx)})`;
     // @ts-expect-error -- abapiti form pending

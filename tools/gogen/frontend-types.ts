@@ -101,7 +101,7 @@ export interface ConstructorItem { kw: string; typeNode: SyntaxNode; body: abapl
 export interface ExpressionItem {
   ctor?: ConstructorItem; bool?: string; cond?: SyntaxNode; group?: SyntaxNode;
   descr?: {call: abaplint.Nodes.ExpressionNode; attr: SyntaxNode};
-  node?: SyntaxNode; comps?: SyntaxNode; op?: string; concat?: boolean; sign?: string; hint?: Type;
+  node?: SyntaxNode; comps?: SyntaxNode; deref?: boolean; op?: string; concat?: boolean; sign?: string; hint?: Type;
 }
 
 export interface FactoryMethod { name: string; params: readonly FrontendParam[]; returning: {type: Type} }

@@ -1690,7 +1690,8 @@ function compiledFunctionCall(node, ctx, text, name) {
     if (derefLoop) {
       const ref = variable(derefLoop[1], ctx);
       if (ref.type.k !== "dref") throw new Unsupported(`LOOP AT ->* of a ${ref.type.k}`);
-      table = {...ref, type: {k: "data", table: true}};
+      // a reference typed with a table type loops over that table (#1011)
+      table = ref.type.to?.k === "table" ? derefOf(ref, `${derefLoop[1]}->*`) : {...ref, type: {k: "data", table: true}};
     // @ts-expect-error -- abapiti form pending
     } else table = sourceOperand(st.findFirstExpression(Expressions.LoopSource).getFirstChild().getFirstChild(), ctx);
     if (using !== null || dynamicUsing !== null) {
@@ -3016,7 +3017,7 @@ function compiledFunctionCall(node, ctx, text, name) {
  * alone. The same refusal as the transpiler's JS runtime. */
 const GENERATE_REFUSED = "GENERATE SUBROUTINE POOL is not supported";
 // what the emitters spell as a place (emit-go.mjs place()), constants and sy excluded
-const PLACES = new Set(["var", "attr", "static", "field", "dref_field", "fs", "refattr", "row", "row_key"]);
+const PLACES = new Set(["var", "attr", "static", "field", "dref_field", "deref", "fs", "refattr", "row", "row_key"]);
 /** @param {import("@abaplint/core").Nodes.StatementNode} node @param {import("./frontend-types.ts").MethodContext} ctx @returns {import("./frontend-types.ts").FrontendStmt} */ function generateSubroutine(node, ctx) {
   const kids = node.getChildren();
   /** @param {string} kw @returns {import("./frontend-types.ts").SyntaxNode | undefined} */ const after = (kw) => {
@@ -3362,6 +3363,8 @@ const STRING_FNS = {
       // @ts-expect-error -- abapiti form pending
       place = place.type.k === "dref" ? dataRefField(place, kids[i + 1], ctx) : refAttribute(place, kids[i + 1], ctx, true);
       i += 1;
+    } else if (isExpr(kids[i], Expressions.Dereference)) {
+      place = derefOf(place, target.concatTokens());
     } else if (isTok(kids[i], "-") && isExpr(kids[i + 1], Expressions.ComponentName)) {
       // @ts-expect-error -- abapiti form pending
       const f = fieldOf(ctx, place.type, kids[i + 1].concatTokens(), target.concatTokens());
@@ -3416,6 +3419,17 @@ const STRING_FNS = {
   if (base.type.to?.k !== "struct") throw new Unsupported(`-> on a dref without a structured target`);
   const f = fieldOf(ctx, base.type.to, name, `${name} of data reference`);
   return {e: "dref_field", base, name: f.name, type: f.type, struct: base.type.to};
+}
+
+/** ref->*: the data object a typed data reference points to, read or
+ * written in place (ABAP keyword documentation, dereferencing operator; #1011,
+ * #537). An initial reference dumps, one of another type is refused at run
+ * time; a generic REF TO data has no static type to read it as and is refused */
+/** @param {import("./frontend-types.ts").ValueExpr} base @param {string} text @returns {import("./frontend-types.ts").ValueExpr} */ function derefOf(base, text) {
+  if (base.type.k !== "dref") throw new Unsupported(`->* of a ${base.type.k}: ${text}`);
+  const to = base.type.to;
+  if (to === undefined || to.k === "data") throw new Unsupported(`->* of a generic data reference: ${text}`);
+  return {e: "deref", base, text, type: to};
 }
 
 /** tab[ n ] or tab[ component = value ... ]: the addressed row; a missing
@@ -3657,6 +3671,11 @@ const CONSTRUCTORS = new Set(["VALUE", "CONV", "NEW", "REF", "COND", "SWITCH", "
       // @ts-expect-error -- abapiti form pending
       out.push({node: k, comps: kids[i + 2]});
       i += 2;
+    } else if (!isTok(k) && isExpr(kids[i + 1], Expressions.Dereference)) {
+      // x->*: the operand is what x points to (#1011)
+      // @ts-expect-error -- abapiti form pending
+      out.push({node: k, deref: true});
+      i += 1;
     } else if (isExpr(k, Expressions.ArithOperator)) {
       out.push({op: upper(k.concatTokens())});
     } else if (isTok(k) && ["&&", "&"].includes(tokenStr(k))) {
@@ -3682,6 +3701,7 @@ const CONSTRUCTORS = new Set(["VALUE", "CONV", "NEW", "REF", "COND", "SWITCH", "
       else if (it.group) walk(it.group);
       else if (it.node && isExpr(it.node, Expressions.Source)) walk(it.node);
       else if (it.node && it.comps) out.push(componentsOf(sourceOperand(it.node, ctx), it.comps, ctx).type);
+      else if (it.node && it.deref) out.push(derefOf(sourceOperand(it.node, ctx), it.node.concatTokens()).type);
       else if (it.node) out.push(sourceOperand(it.node, ctx).type);
     }
   };
@@ -3868,6 +3888,8 @@ const CALC_CODE = {i: "I", int8: "8", f: "F", p: "P", c: "C", string: "g", n: "N
       // @ts-expect-error -- abapiti form pending
       place = dataRefField(place, kids[i + 1], ctx);
       i += 1;
+    } else if (isExpr(kids[i], Expressions.Dereference)) {
+      place = derefOf(place, tokenText());
     // @ts-expect-error -- abapiti form pending
     } else if (isTok(kids[i], "->") && upper(kids[i - 1].concatTokens()) === "ME") {
       // @ts-expect-error -- abapiti form pending
@@ -6800,4 +6822,4 @@ const FUNCTIONS = {
   }
   throw new Unsupported(`comparison of ${l.type.k} with ${r.type.k}`);
 }
-export {variable, refAttribute, constructorSignature, convert, defaultValue, withSupplied, ddicOutputLength, REG, clasDef, fieldChain, isVariableName, BIT_OPS, call, cond, constructor, descrAttr, findAttribute, genericArith, hasArith, hasBitOp, hasPow, items, leafTypes, omittedFactoryCall, template};
+export {variable, refAttribute, constructorSignature, convert, defaultValue, withSupplied, ddicOutputLength, REG, clasDef, fieldChain, isVariableName, BIT_OPS, call, cond, constructor, derefOf, descrAttr, findAttribute, genericArith, hasArith, hasBitOp, hasPow, items, leafTypes, omittedFactoryCall, template};
