@@ -62,6 +62,7 @@
 // in (tools/osd-packs.mjs expandedFolders; the later folder wins, so the
 // real system's sources lose to a hand-written src/ override only on
 // purpose).
+import {fileURLToPath} from "node:url";
 import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
@@ -352,7 +353,7 @@ function manifestFor(source, plan, groups, system) {
 // rule: a call at module scope is evaluated by the bundler's target whether
 // or not anybody calls the function)
 let TREE;
-const treeRoot = () => TREE ??= decodeURIComponent(new URL("../", import.meta.url).pathname);
+const treeRoot = () => TREE ??= fileURLToPath(new URL("../", import.meta.url));
 
 /** a layers directory inside this tree holds a real tenant's sources where a
  *  commit could reach them, and an --out inside the tree lands the manifest

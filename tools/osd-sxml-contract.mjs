@@ -34,6 +34,7 @@
 //       make it the expectation of each fixture in it, status
 //       measured-a4h-<date>; prints every fixture whose expectation changed,
 //       which is the list of ANORMALIES candidates
+import {pathToFileURL} from "node:url";
 import {readFileSync, writeFileSync, existsSync} from "node:fs";
 import {join} from "node:path";
 import {runsAs} from "./osd-main.mjs";
@@ -426,7 +427,7 @@ function writeOutputs(root, cases) {
 export async function provisional(root = ".") {
   const cases = loadCases(root);
   if (!existsSync(join(root, "output/zcl_osd_sxml_contract.clas.mjs"))) throw new Error("output/ has no ZCL_OSD_SXML_CONTRACT: run npm run transpile first");
-  const {initializeABAP} = await import(join(process.cwd(), root, "output/init.mjs"));
+  const {initializeABAP} = await import(pathToFileURL(join(process.cwd(), root, "output/init.mjs")).href);
   await initializeABAP();
   const abap = globalThis.abap;
   const contractClass = abap.Classes.ZCL_OSD_SXML_CONTRACT;

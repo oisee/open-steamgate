@@ -6,6 +6,7 @@
 // form is the job of the report tests (osabap.test.mjs).
 //
 //   node tools/gogen/osabap-sql-corpus.mjs [--json]
+import {pathToFileURL} from "node:url";
 import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -47,7 +48,7 @@ export async function compileCase(entry, raw = false) {
   const className = `ZCL_OSABAP_C${entry.id}`;
   const dir = mkdtempSync(join(tmpdir(), "osabap-sql-"));
   try {
-    const {convertProgram} = await import(join(gui, "converter", "src", "api.mjs"));
+    const {convertProgram} = await import(pathToFileURL(join(gui, "converter", "src", "api.mjs")).href);
     const converted = await convertProgram({source: entry.source, filename: `${name.toLowerCase()}.prog.abap`,
       mode: "strict", nativePassthrough: true, className, transactionCode: name});
     if (converted.supported !== true) return {...entry, compiled: false, reason: `converter: ${JSON.stringify(converted.diagnostics)}`};
