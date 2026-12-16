@@ -62,6 +62,21 @@ const EXPECT = {
   ZCL_GOGEN_T_LOOPREFD: {Go: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row at zcl_gogen_t_looprefd.clas.abap:17", JS: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation"},
   // Unmeasured: ABAP keyword documentation, ->* as a statement target (#537).
   ZCL_GOGEN_T_DEREFW: "ab/2/[]/7",
+  // Unmeasured: ABAP keyword documentation, predicative method call (#991).
+  ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
+  // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
+  ZCL_GOGEN_T_NEWCALL: "42/10/2/6",
+  // Unmeasured: ABAP keyword documentation, conversion rules; a generic value into int8, f, i, x and xstring (#995).
+  ZCL_GOGEN_T_GENMOVE: "7/5000000000/3/7/2.5/12/-3/ABCDEF/ABCD/0100",
+  // Unmeasured: ABAP keyword documentation, VALUE with a table expression and OPTIONAL or DEFAULT (#996).
+  ZCL_GOGEN_T_VALOPT: "1/a/0/[]/2/9/other/fallback/initial",
+  // Unmeasured: ABAP keyword documentation, NEW for a data reference (#997).
+  ZCL_GOGEN_T_NEWDREF: {Go: "5/6/n6/1x/3/0/s/2z",
+    JS: "ERROR NOT_COMPILED in ZCL_GOGEN_T_NEWDREF=>RUN: field symbol <T> of a table: the JS emitter holds only rows of structures"},
+  // Unmeasured: the same, read through ref->comp only, so IR-JS runs it too.
+  ZCL_GOGEN_T_NEWDREFP: "11q/3x11/0",
+  // Unmeasured: ABAP keyword documentation, VALUE with a DDIC table type (#998).
+  ZCL_GOGEN_T_VALDDIC: "3/ac/0",
   // TASK5: initial NUMC(3) and character message fields.
   ZCL_GOGEN_T_MSGINITIAL: "000//////",
   // TASK5 supplied CS oracle; other operators follow SAP character comparison rules.

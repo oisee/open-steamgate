@@ -1106,6 +1106,8 @@ function expr(e, ctx) {
     }
     case "wrap": return isPlace(e.x) ? bind(e.x, ctx) : `abap.cell(${expr(e.x, ctx)}, ${desc(e.x.type)})`;
     case "unwrap": return unwrapTo(e.type, expr(e.x, ctx));
+    // NEW #( v ) for a data reference: a new cell holding a copy of v
+    case "new_data": return `abap.cell(${moved(e.value, ctx)}, ${desc(e.type.to)})`;
     case "unwrap_chars": return `abap.DataChars(${expr(e.x, ctx)})`;
     case "lines_data": return `abap.Lines(${expr(e.x, ctx)})`;
     default: throw new Error(`no JS for expression ${e.e}`);
@@ -1115,6 +1117,10 @@ function expr(e, ctx) {
 /** a generic value read into a typed one: an i, or a string fitted to a c's length */
 function unwrapTo(t, d) {
   if (t.k === "i") return `abap.DataI(${d})`;
+  if (t.k === "int8") return `abap.DataI8(${d})`;
+  if (t.k === "f") return `abap.DataF(${d})`;
+  if (t.k === "xstring") return `abap.DataX(${d})`;
+  if (t.k === "x") return `abap.XFit(abap.DataX(${d}), ${t.len})`;
   if (t.k === "c") return `abap.CFit(abap.DataString(${d}), ${t.len})`;
   if (t.k === "p") return `abap.PFit(abap.DataP(${d}), ${t.len}, ${t.dec ?? 0}, false)`;
   return `abap.DataString(${d})`;

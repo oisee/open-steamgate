@@ -1,0 +1,90 @@
+# MCP-to-ADT clients against OSD: the matrix
+
+How much of an MCP client for ADT works against OSD, tool by tool, measured
+against a real system as the oracle. The first client is
+[vsp](https://github.com/oisee/vibing-steampunk), the one CI already drives
+(`docs/adt-lifecycle.md`). That job covers 5 of vsp's tools; this matrix covers
+every tool vsp classes as READ.
+
+## Run it
+
+```sh
+node tools/adt-mcp-matrix.mjs --osd http://127.0.0.1:3030                 # OSD alone
+node tools/adt-mcp-matrix.mjs --osd http://127.0.0.1:3030 --oracle a4h \
+  --oracle-url <url> --oracle-env .local/<user>.env                       # against an oracle
+node tools/adt-mcp-matrix.mjs ... --only GetSource,SearchObject            # some tools
+node tools/adt-mcp-matrix.mjs ... --update-expected --measured "<when, what>"  # accept the result
+```
+
+- **The client** is vsp in expert mode (151 tools; `VSP` names the binary).
+- **The tool classes** (READ / MUTATE / EXECUTE) are vsp's own. They are read
+  from `internal/mcp/readonly_classes_test.go`, a test that fails on any
+  unclassified tool. Without `--classes` the file is fetched from vsp's `main`.
+- **The fixtures** are created on each side in `$TMP` through vsp and deleted
+  at the end: a class with a unit test, a program and an interface, under one
+  suffix (`ZCL_OSD_MX_nnnn`). If a side's fixtures fail, nothing is measured
+  and the run exits 2. A run against a side whose fixtures failed would turn
+  every refusal into a verdict.
+- **The oracle's logon** is the vsp entry of `.mcp.json` (or of
+  `--mcp-config <file>`) that names the system. `--oracle-url` replaces its address and `--oracle-env` its password.
+  One request checks the logon before vsp starts. A run that repeats a wrong
+  password locks the user: it did on 2026-12-16, and the user had to be
+  unlocked by hand. A refused logon later in the run (vsp's "authentication
+  failed (401)") stops it at once, cleanup included.
+- **The report** with the answers' text stays in `--out`
+  (`.local/adt-mcp-matrix/`), because it holds the oracle's replies. Only the
+  verdicts are tracked, in `test/fixtures/adt-mcp-matrix.expected.json`.
+
+## Verdicts
+
+| verdict | meaning |
+|---|---|
+| pass | both sides answered |
+| gap | the oracle answered and OSD did not: OSD's to fix |
+| osd-only | OSD answered and the oracle did not: worth a look |
+| unmeasured | both refused: the tool needs state the run does not set up (a debug session, a transport), or vsp's own safety settings block it |
+| no-fixture | a required parameter this harness has no value for yet |
+
+A run with an expectation present exits 1 when a tool that was `pass` is not
+`pass` any more, and names any tool that newly passes.
+
+"Answered" means vsp did not return an error. Whether the answer is the
+same as the oracle's is not compared yet.
+
+## Measured, 2026-12-16
+
+The system was `osd` from release `vscode-stable-v0.7.3140`, against an A4H
+2023 container as the oracle. 96 of vsp's 151 tools are READ.
+
+| | tools |
+|---|---|
+| pass | 37 |
+| gap | 19 |
+| unmeasured | 13 |
+| osd-only | 1 (`DebuggerListen`: the oracle's RFC transport was not set up) |
+| no-fixture | 26 |
+
+The 19 gaps are 404s, by ADT area:
+
+| area | vsp tools |
+|---|---|
+| code intelligence | `CodeCompletion`, `FindDefinition`, `FindReferences` |
+| call graph, built on where-used | `AnalyzeCallGraph`, `GetCallGraph`, `GetCalleesOf`, `GetCallersOf` |
+| ATC | `GetATCCustomizing`, `RunATCCheck` |
+| API release state | `GetAPIReleaseState` |
+| pretty printer | `PrettyPrint`, `GetPrettyPrinterSettings` |
+| traces, SQL trace | `ListTraces`, `ListSQLTraces`, `GetSQLTraceState` |
+| UI5 repository | `UI5ListApps` |
+| vsp's WebSocket bridge (ZADT_VSP) | `GetTextElements`, `GetVariants`, `GitTypes` |
+
+The last row is vsp's own server part on the system (`ZADT_VSP`). It is a
+gap here only because the oracle has it installed.
+
+## Next
+
+- Values for the 26 no-fixture tools: a table, a CDS view, a function group,
+  a message class.
+- The MUTATE and EXECUTE tools, in `$TMP`, with the deletion checked by 404.
+- The same matrix for other MCP clients for ADT. The route log on the server
+  side is the measure there, independent of the client.
+- A nightly, non-blocking CI job once an oracle is reachable from CI.
