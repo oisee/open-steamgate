@@ -1681,7 +1681,7 @@ function compiledFunctionCall(node, ctx, text, name) {
     // USING KEY <sorted secondary key> (ultra/json): the key's order, see secondaryKey
     const using = /\bUSING\s+KEY\s+([\w~]+)/i.exec(text);
     const dynamicUsing = /\bUSING\s+KEY\s+\(\s*([\w]+)\s*\)/i.exec(text);
-    if (/\b(REFERENCE\s+INTO|GROUP\s+BY|AT\s+GROUP|CASTING)\b/i.test(text) || (/\bUSING\b/i.test(text) && using === null && dynamicUsing === null)) throw new Unsupported(`LOOP form: ${text}`);
+    if (/\b(GROUP\s+BY|AT\s+GROUP|CASTING)\b/i.test(text) || (/\bUSING\b/i.test(text) && using === null && dynamicUsing === null)) throw new Unsupported(`LOOP form: ${text}`);
     // LOOP AT ref->* (ultra/json, CL_SXML_STRING_READER's reader): what a data
     // reference points to, generic data in Go and JS alike
     // @ts-expect-error -- abapiti form pending
@@ -1744,7 +1744,21 @@ function compiledFunctionCall(node, ctx, text, name) {
     const fsNode = lt.findFirstExpression(Expressions.FSTarget) ?? lt.findFirstExpression(Expressions.TargetFieldSymbol);
     /** @type {import("./frontend-types.ts").ValueExpr | null} */ let into = null;
     /** @type {string | null} */ let fs = null;
-    if (/\bASSIGNING\b/i.test(lt.concatTokens())) {
+    /** @type {import("./frontend-types.ts").ValueExpr | null} */ let refInto = null;
+    if (/\bREFERENCE\s+INTO\b/i.test(lt.concatTokens())) {
+      // LOOP AT itab REFERENCE INTO ref (#993): the row is not copied and ref
+      // points at it, a checked row reference as for READ ... REFERENCE INTO:
+      // a structured row is held by address (as for ASSIGNING), any other
+      // row stays by value and is checked like an
+      // ASSIGNING binding (abap.RowDataRef). Either dumps once its row is
+      // deleted instead of reading its neighbour (critics on #1039)
+      // @ts-expect-error -- abapiti form pending
+      refInto = lvalue(lt.findFirstExpression(Expressions.Target), ctx);
+      if (refInto.type.k !== "dref") throw new Unsupported(`LOOP ... REFERENCE INTO a ${refInto.type.k}`);
+      if (refInto.type.to !== undefined && refInto.type.to.k !== "data" && !sameType(refInto.type.to, table.type.row)) throw new Unsupported(`LOOP ... REFERENCE INTO a reference to another type than the row: ${text}`);
+      into = refInto;
+      if (table.type.row.k === "struct") { /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = table.type; tableType.stable = true; }
+    } else if (/\bASSIGNING\b/i.test(lt.concatTokens())) {
       const nm = /<[\w]+>/.exec(lt.concatTokens())?.[0];
       if (nm === undefined || !ctx.fieldSymbols.has(upper(nm))) throw new Unsupported(`LOOP ASSIGNING ${lt.concatTokens()}`);
       fs = upper(nm);
@@ -1784,7 +1798,7 @@ function compiledFunctionCall(node, ctx, text, name) {
     // current row) inside it
     // (a shared token object, not the loop itself, so the IR stays a tree)
     // @ts-expect-error -- abapiti form pending
-    /** @type {TableLoopState} */ const loop = {s: "loop", table, into, fs, where, from: bound("FROM"), to: bound("TO"), rowType: table.type.row, ...(key ? {key} : {}), ...(dynamicKeys ? {dynamicKeys} : {}), token: {}};
+    /** @type {TableLoopState} */ const loop = {s: "loop", table, into, fs, ...(refInto ? {refInto: true} : {}), where, from: bound("FROM"), to: bound("TO"), rowType: table.type.row, ...(key ? {key} : {}), ...(dynamicKeys ? {dynamicKeys} : {}), token: {}};
     (ctx.loopStack ??= []).push(loop);
     // critic fix: inside the body the loop's field symbol is freshly
     // assigned on every pass until a DELETE of the current row makes it

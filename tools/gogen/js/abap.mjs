@@ -950,6 +950,20 @@ const tableVersion = (table) => {
 export function bumpTable(table) {
   const version = tableVersions.get(table);
   if (version !== undefined) tableVersions.set(table, version + 1);
+  const shift = tableShifts.get(table);
+  if (shift !== undefined) tableShifts.set(table, shift + 1);
+}
+// A row added at the end moves no other row: a data reference to an earlier
+// row stays valid (#1039), so only the field symbol epoch is bumped.
+const tableShifts = new WeakMap();
+const tableShift = (table) => {
+  let shift = tableShifts.get(table);
+  if (shift === undefined) { shift = 0; tableShifts.set(table, shift); }
+  return shift;
+};
+export function grewTable(table) {
+  const version = tableVersions.get(table);
+  if (version !== undefined) tableVersions.set(table, version + 1);
 }
 /** ref->* (#1011, #537): the data object a typed data reference points to,
  * as a slot every statement can read and write (`abap.deref(r, t).value`);
@@ -976,7 +990,13 @@ export function bindRow(current, index) {
 // An elementary REFERENCE INTO uses the same row slot and validity as
 // ASSIGNING. A plain cell would only change its private copy of the value.
 export function rowCell(current, index, t) {
-  return {...bindRow(current, index), t};
+  const table = current();
+  const shift = tableShift(table);
+  const check = () => {
+    if (current() !== table || tableShift(table) !== shift || index >= table.length)
+      throw new AbapError("GETWA_NOT_ASSIGNED", "table row binding after structural mutation");
+  };
+  return {get: () => { check(); return table[index]; }, set: (v) => { check(); table[index] = v; }, t};
 }
 
 // a generic elementary value moved into a string

@@ -147,7 +147,7 @@ export type Stmt =
   | { readonly s: 'do'; readonly times: Expr | null; readonly body: readonly Stmt[] }
   | { readonly s: 'while'; readonly cond: Condition; readonly body: readonly Stmt[] }
   | { readonly s: 'loop_data'; readonly table: Expr; readonly fs: string | null; readonly fsType?: Type; readonly text?: string; readonly token: LoopToken; readonly body: readonly Stmt[] }
-  | { readonly s: 'loop'; readonly table: Expr; readonly into: Expr | null; readonly fs: string | null; readonly where: readonly Where[] | null; readonly from: Expr | null; readonly to: Expr | null; readonly rowType: Type; readonly key?: ResolvedKey; readonly dynamicKeys?: { readonly value: Expr; readonly options: readonly ResolvedKey[] }; readonly token: LoopToken; readonly body: readonly Stmt[] }
+  | { readonly s: 'loop'; readonly table: Expr; readonly into: Expr | null; readonly fs: string | null; readonly refInto?: boolean; readonly where: readonly Where[] | null; readonly from: Expr | null; readonly to: Expr | null; readonly rowType: Type; readonly key?: ResolvedKey; readonly dynamicKeys?: { readonly value: Expr; readonly options: readonly ResolvedKey[] }; readonly token: LoopToken; readonly body: readonly Stmt[] }
   | { readonly s: 'unassign'; readonly fs: Expr }
   | { readonly s: 'get_ref'; readonly target: Expr; readonly value: Expr }
   | { readonly s: 'describe_kind'; readonly x: Expr; readonly target: Expr }

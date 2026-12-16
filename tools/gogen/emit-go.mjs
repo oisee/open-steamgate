@@ -91,6 +91,9 @@ const GO_RESERVED = new Set(("break default func interface select case defer go 
 /** @param {import("./emit-go-types.ts").Type} table @param {string} item @returns {string} */ const rowAddress = (table, item) => stable(table) ? item : `&${item}`;
 /** @param {import("./emit-go-types.ts").Type} table @param {string} value @returns {string} */ const rowStored = (table, value) => stable(table) ? `abap.Ptr(${value})` : value;
 /** @param {import("./emit-go-types.ts").TableType} table @param {string} tb @param {string} item @returns {string} */ const rowRef = (table, tb, item) => stable(table) ? `abap.RowRef(&${tb}, ${item}, ${desc(table.row)})` : `abap.Data{P: &${item}, T: ${desc(table.row)}}`;
+// LOOP ... REFERENCE INTO (#993): a held row's own reference; an elementary
+// row of a plain slice is checked as an ASSIGNING binding is (RowDataRef)
+/** @param {import("./emit-go-types.ts").TableType} table @param {string} tb @param {string} index @returns {string} */ const loopRef = (table, tb, index) => stable(table) ? rowRef(table, tb, `${tb}[${index}]`) : `abap.RowDataRef(&${tb}, int(${index}), ${desc(table.row)})`;
 /** @param {import("./emit-go-types.ts").TableType} table @param {string} tb @param {string} index @returns {string} */ const boundRow = (table, tb, index) => table.row.k === "data" ? rowValue(table, `${tb}[${index}]`) : !stable(table) && table.row.k !== "struct" ? `abap.BindRow(&${tb}, int(${index}))` : rowAddress(table, `${tb}[${index}]`);
 
 // a p field holds its decimals: initial is 0, 0.0, 0.00 ... (go/abap packed.go)
@@ -1286,7 +1289,7 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
   const tb = expr(st.table, ctx);
   const i = `ord${n}[k${n}]`;
   // @ts-expect-error -- abapiti form pending
-  const bind = st.fs ? `${ident(st.fs)} = ${boundRow(st.table.type, tb, i)}` : `${place(st.into, ctx)} = ${copied(rowValue(st.table.type, `${tb}[${i}]`), st.into.type)}`;
+  const bind = st.fs ? `${ident(st.fs)} = ${boundRow(st.table.type, tb, i)}` : st.refInto ? `${place(st.into, ctx)} = ${loopRef(st.table.type, tb, i)}` : `${place(st.into, ctx)} = ${copied(rowValue(st.table.type, `${tb}[${i}]`), st.into.type)}`;
   // @ts-expect-error -- abapiti form pending
   const skip = st.where ? `${t}\t\tif !(${st.where.map((w) => `${tb}[${i}].${ident(w.name)} ${w.op === "=" ? "==" : w.op === "<>" ? "!=" : w.op} ${expr(w.value, ctx)}`).join(" && ")}) { continue }` : null;
   return [
@@ -1796,7 +1799,7 @@ const LINES = !env("GOGEN_NOLINE");
       const start = st.from ? `int(${expr(st.from, ctx)}) - 1` : "0";
       const limit = st.to ? ` && i${n} < int(${expr(st.to, ctx)})` : "";
       // @ts-expect-error -- abapiti form pending
-      const bind = st.fs ? `${ident(st.fs)} = ${boundRow(st.table.type, tb, `i${n}`)}` : `${place(st.into, ctx)} = ${copied(rowValue(st.table.type, `${tb}[i${n}]`), st.into.type)}`;
+      const bind = st.fs ? `${ident(st.fs)} = ${boundRow(st.table.type, tb, `i${n}`)}` : st.refInto ? `${place(st.into, ctx)} = ${loopRef(st.table.type, tb, `i${n}`)}` : `${place(st.into, ctx)} = ${copied(rowValue(st.table.type, `${tb}[i${n}]`), st.into.type)}`;
       // @ts-expect-error -- abapiti form pending
       const skip = st.where ? `${t}\t\tif !(${st.where.map((w) => whereItem(w, `${tb}[i${n}]`, ctx)).join(" && ")}) { continue }` : null;
       return [

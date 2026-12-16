@@ -54,6 +54,12 @@ const EXPECT = {
   ZCL_GOGEN_T_DEREF: "hi/13/hi/eq/ho/5/7x/9y",
   // Unmeasured: ABAP value semantics through ->* (critic round 1 on #1038).
   ZCL_GOGEN_T_DEREFC: "1/1/8/0/9z",
+  // Unmeasured: ABAP keyword documentation, LOOP ... REFERENCE INTO (#993).
+  ZCL_GOGEN_T_LOOPREF: "10,20,2b3c/a1/b102/z103/p10,q20,r90,/7/1010,1021/X/5",
+  // Unmeasured: an APPEND keeps a reference to an elementary row; Go dumps (known limit, #1039).
+  ZCL_GOGEN_T_LOOPREFA: {Go: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row at zcl_gogen_t_looprefa.clas.abap:18", JS: "10,20,90,"},
+  // Unmeasured: a reference to a deleted row dumps (critic round 1 on #1039).
+  ZCL_GOGEN_T_LOOPREFD: {Go: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row at zcl_gogen_t_looprefd.clas.abap:17", JS: "ERROR GETWA_NOT_ASSIGNED in table row binding after structural mutation"},
   // Unmeasured: ABAP keyword documentation, ->* as a statement target (#537).
   ZCL_GOGEN_T_DEREFW: "ab/2/[]/7",
   // TASK5: initial NUMC(3) and character message fields.
