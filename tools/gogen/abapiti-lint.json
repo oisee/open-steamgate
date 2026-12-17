@@ -244,7 +244,7 @@
       "R6 cast-to-probe": 4,
       "R7 object-typed": 0,
       "R8 typeof-namespace-member": 0,
-      "R9 cast-count": 66
+      "R9 cast-count": 65
     },
     "tools/gogen/emit-int8.ts": {
       "R1 extract-cast": 0,
@@ -1721,6 +1721,204 @@
       "R9 cast-count": 0
     },
     "tools/gogen/zork.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/frontend-calc-assign.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/frontend-column.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/go-layers.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/gofmt-cache.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/lint-engine-fixture.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/lint-engine.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/lint-rules.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-adt-unit.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-cycle.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-fast.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-incr-anon.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-incr-db.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-incr-deps.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-incr-meta.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-incr.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/osgo-layers.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/program-digest.mjs": {
+      "R1 extract-cast": 0,
+      "R2 unknown-bridge": 0,
+      "R3 intersection-alias": 0,
+      "R4 optional-map-key": 0,
+      "R5 tuple-literal-cast": 0,
+      "R6 cast-to-probe": 0,
+      "R7 object-typed": 0,
+      "R8 typeof-namespace-member": 0,
+      "R9 cast-count": 0
+    },
+    "tools/gogen/struct-shape.mjs": {
       "R1 extract-cast": 0,
       "R2 unknown-bridge": 0,
       "R3 intersection-alias": 0,

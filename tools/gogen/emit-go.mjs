@@ -7,6 +7,7 @@ export {typeName, funcName} from "./go-symbols.mjs";
 import {localConstant, localConstantDeclarations} from "./emit-local-constants.ts";
 import {constructorFactories} from "./emit-constructors.ts";
 import {analyzeTableMoves} from "./emit-table-move.ts";
+import {irChildren} from "./ir-children.ts";
 import {omittedFactoryCall} from "./frontend.mjs";
 import {sinkLocals, generatedBindings} from "./sink-locals.ts";
 import {analyzeOwnership} from "./frontend-owned.ts";
@@ -15,6 +16,8 @@ import {emitBuiltinGo} from "./emit-builtins.ts";
 import {I8_OPS, emitPackedInt8, emitPackedComparison} from "./emit-int8.ts";
 import {superClassGo, objectRttiGo, exceptionClass, nativeMessageText} from "./emit-exception.ts";
 import {emitByteStatement} from "./emit-bytes.ts";
+// a table key component; a path for one of a substructure, itab[ inner-name = v ] (#1005)
+/** @param {any} k @returns {string} */ const keyName = (k) => (k.path ? k.path.map((/** @type {string} */ p) => ident(p)).join(".") : ident(k.name));
 // IR -> Go source, for the Go backend spike.
 //
 // Nothing here decides semantics: the IR already says which calculation type
@@ -91,6 +94,16 @@ const GO_RESERVED = new Set(("break default func interface select case defer go 
 /** @param {import("./emit-go-types.ts").Type} table @param {string} item @returns {string} */ const rowAddress = (table, item) => stable(table) ? item : `&${item}`;
 /** @param {import("./emit-go-types.ts").Type} table @param {string} value @returns {string} */ const rowStored = (table, value) => stable(table) ? `abap.Ptr(${value})` : value;
 /** @param {import("./emit-go-types.ts").TableType} table @param {string} tb @param {string} item @returns {string} */ const rowRef = (table, tb, item) => stable(table) ? `abap.RowRef(&${tb}, ${item}, ${desc(table.row)})` : `abap.Data{P: &${item}, T: ${desc(table.row)}}`;
+// a reference to a table row (#992): the checked one LOOP ... REFERENCE INTO binds
+/** @param {any} x @param {import("./emit-go-types.ts").Context} ctx @returns {string} */ function rowWrap(x, ctx) {
+  const b = place(x.base, ctx);
+  const n = Number(ctx.loop); ctx.loop = n + 1;
+  const held = stable(x.base.type) ? "*" : "";
+  // @ts-expect-error -- abapiti form pending
+  const keys = x.e === "row_key" ? x.keys.map((k) => (k.line ? `${held}r${n} == ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} == ${expr(k.value, ctx)}`)).join(" && ") : "";
+  const index = x.e === "row" ? `abap.Idx(len(${b}), ${expr(x.index, ctx)})` : `abap.RowIndexByKey(&${b}, func(r${n} ${held}${goType(x.type)}) bool { return ${keys} })`;
+  return `func() abap.Data { at${n} := ${index}; return ${loopRef(x.base.type, b, `at${n}`)} }()`;
+}
 // LOOP ... REFERENCE INTO (#993): a held row's own reference; an elementary
 // row of a plain slice is checked as an ASSIGNING binding is (RowDataRef)
 /** @param {import("./emit-go-types.ts").TableType} table @param {string} tb @param {string} index @returns {string} */ const loopRef = (table, tb, index) => stable(table) ? rowRef(table, tb, `${tb}[${index}]`) : `abap.RowDataRef(&${tb}, int(${index}), ${desc(table.row)})`;
@@ -343,7 +356,13 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     // @ts-expect-error -- abapiti form pending
     const table = (/** @type {import("./emit-go-types.ts").WalkNode} */ (v)).table?.type;
     if (table?.stable && table.row.go) STABLE_ROWS.add(table.row.go);
-    for (const key of ["body", "branches", "cases", "catches", "else", "then", "cleanup"]) collectStable((/** @type {import("./emit-go-types.ts").WalkNode} */ (v))[key]);
+    // a reference to a table row taken inside an expression (REF #( itab[ 1 ] ),
+    // GET REFERENCE OF itab[ k = v ], #992) holds the rows of that table type
+    // too, wherever else the type is used (critic round 2 on #1040)
+    // @ts-expect-error -- abapiti form pending
+    const base = (v.e === "row" || v.e === "row_key") ? v.base?.type : undefined;
+    if (base?.stable && base.row?.go) STABLE_ROWS.add(base.row.go);
+    for (const child of irChildren(v)) collectStable(child);
   };
   for (const cls of /** @type {readonly import("./emit-go-types.ts").Class[]} */ (program.classes ?? program)) for (const method of cls.methods ?? []) collectStable(method.body);
   exportedFields = Boolean(layers);
@@ -1212,8 +1231,7 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     case "row_key": {
       const b = place(p.base, ctx);
       const n = Number(ctx.loop); ctx.loop = n + 1;
-      // @ts-expect-error -- abapiti form pending
-      const keys = p.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} == ${expr(k.value, ctx)}`)).join(" && ");
+      const keys = p.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} == ${expr(k.value, ctx)}`)).join(" && ");
       // @ts-expect-error -- abapiti form pending
       return `(${stable(p.base.type) ? "**" : "*"}abap.RowByKey(&${b}, func(r${n} ${stable(p.base.type) ? "*" : ""}${goType(p.type)}) bool { return ${keys} }))`;
     }
@@ -1877,8 +1895,7 @@ const LINES = !env("GOGEN_NOLINE");
       // (ultra/itab: a key may be the line itself; p compares as a number)
       const tb = place(st.table, ctx);
       const cmp = st.keys.map((k) => {
-        // @ts-expect-error -- abapiti form pending
-        const [xv, yv] = k.line ? ["x", "y"] : [`x.${ident(k.name)}`, `y.${ident(k.name)}`];
+        const [xv, yv] = k.line ? ["x", "y"] : [`x.${keyName(k)}`, `y.${keyName(k)}`];
         if (k.type.k === "p") return `if c := abap.CmpP(${xv}, ${yv}); c != 0 { return c ${k.desc ? ">" : "<"} 0 }`;
         return `if ${xv} != ${yv} { return ${xv} ${k.desc ? ">" : "<"} ${yv} }`;
       });
@@ -1916,8 +1933,7 @@ ${t}	}`));
     case "insert_sorted": {
       const tb = place(st.table, ctx);
       const n = ctx.loop++;
-      // @ts-expect-error -- abapiti form pending
-      /** @param {string} r @param {import("./emit-go-types.ts").SortKey} k @returns {string} */ const get = (r, k) => (k.line ? r : `${r}.${ident(k.name)}`);
+      /** @param {string} r @param {import("./emit-go-types.ts").SortKey} k @returns {string} */ const get = (r, k) => (k.line ? r : `${r}.${keyName(k)}`);
       const cmp = st.keys.map((k) => `if a, b := ${get(`r${n}`, k)}, ${get(`v${n}`, k)}; a != b { if a > b { c${n} = 1 } else { c${n} = -1 }; goto done${n} }`);
       // @ts-expect-error -- abapiti form pending
       return [`${t}{`, `${t}	v${n} := ${st.value.e === "lrow" && needsCopy(st.value.type) ? `${cloneName(st.value.type)}(${rowValue(st.table.type, expr(st.value, ctx))})` : copied(st.value.e === "lrow" ? rowValue(st.table.type, expr(st.value, ctx)) : expr(st.value, ctx), st.value.type, st.value)}`, `${t}	pos${n} := len(${tb})`, `${t}	s.Sy.Subrc = 0`,
@@ -2232,7 +2248,7 @@ ${t}	}`));
       const tb = expr(st.table, ctx);
       const n = ctx.loop++;
       // @ts-expect-error -- abapiti form pending
-      const cond = st.keys.map((k) => (k.line ? `${rowValue(st.table.type, `r${n}`)} == ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} == ${expr(k.value, ctx)}`)).join(" && ");
+      const cond = st.keys.map((k) => (k.line ? `${rowValue(st.table.type, `r${n}`)} == ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} == ${expr(k.value, ctx)}`)).join(" && ");
       // @ts-expect-error -- abapiti form pending
       if (st.into?.conv) throw new Error("READ TABLE INTO a work area of another type");
       // @ts-expect-error -- abapiti form pending
@@ -2240,8 +2256,7 @@ ${t}	}`));
       // ultra/events (fix round): a SORTED table, see read_key in frontend.mjs
       if (st.sorted) {
         /** @param {number} j @returns {string} */ const kv = (j) => `k${n}_${j}`;
-        // @ts-expect-error -- abapiti form pending
-        const keyAccess = st.keys.map((k) => (k.line ? `r${n}` : `r${n}.${ident(k.name)}`));
+        const keyAccess = st.keys.map((k) => (k.line ? `r${n}` : `r${n}.${keyName(k)}`));
         const all = keyAccess.map((access, j) => `${access} == ${kv(j)}`).join(" && ");
         const decl = st.keys.flatMap((k, j) => [`${t}\t${kv(j)} := ${expr(k.value, ctx)}`, `${t}\t_ = ${kv(j)}`]);
         const found = [...(bind ? [`${t}\t\t\t${bind}`] : []), `${t}\t\t\ts.Sy.Subrc = 0`, `${t}\t\t\ts.Sy.Tabix = int32(i${n} + 1)`, `${t}\t\t\thit${n} = true`, `${t}\t\t\tbreak`];
@@ -2561,7 +2576,7 @@ ${t}	}`));
       return `func() ${goType(e.type)} { switch ${sel} { ${arms.join("; ")} }; panic(abap.NotCompiled("arithmetic", ${JSON.stringify(`calculation type of ${e.text} with these operands: not measured`)})) }()`;
     }
     // @ts-expect-error -- abapiti form pending
-    case "wrap": return `abap.Data{P: ${addressable(e.x) ? `&${place(e.x, ctx)}` : `abap.Ptr(${expr(e.x, ctx)})`}, T: ${desc(e.x.type)}}`;
+    case "wrap": return (e.x.e === "row" || e.x.e === "row_key") && addressable(e.x) ? rowWrap(e.x, ctx) : `abap.Data{P: ${addressable(e.x) ? `&${place(e.x, ctx)}` : `abap.Ptr(${expr(e.x, ctx)})`}, T: ${desc(e.x.type)}}`;
     case "unwrap": return unwrapTo(e.type, expr(e.x, ctx));
     // NEW #( v ) for a data reference: a new data object holding a copy of v
     case "new_data": {
@@ -2754,8 +2769,7 @@ ${t}	}`));
     // ultra/events: line_exists( ) (frontend lineExists)
     case "line_exists": {
       const n = Number(ctx.loop); ctx.loop = n + 1;
-      // @ts-expect-error -- abapiti form pending
-      const keys = c.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} == ${expr(k.value, ctx)}`)).join(" && ");
+      const keys = c.keys.map((k) => (k.line ? `r${n} == ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} == ${expr(k.value, ctx)}`)).join(" && ");
       return `func() bool { for _, r${n} := range ${expr(c.table, ctx)} { if ${keys} { return true } }; return false }()`;
     }
     // @ts-expect-error -- abapiti form pending

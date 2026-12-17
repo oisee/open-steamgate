@@ -16,6 +16,8 @@ import {emitBuiltinJs} from "./emit-builtins.ts";
 // parameter is a box {v}.
 import {emitSectionStatement} from "./emit-js-section.mjs";
 import {ident as goIdent, funcName, referencedClasses, hexBytes, definable} from "./emit-go.mjs";
+// a table key component; a path for one of a substructure, itab[ inner-name = v ] (#1005)
+/** @param {any} k @returns {string} */ const keyName = (k) => (k.path ? k.path.map((p) => ident(p)).join(".") : ident(k.name));
 
 const JS_RESERVED = new Set(("await catch class const debugger delete do enum export extends finally function in instanceof let "
   + "super this throw try typeof void while with yield arguments eval implements private protected public static").split(" "));
@@ -324,7 +326,7 @@ function place(p, ctx) {
     case "refattr": return `${p.kernelRtti ? `abap.objectRttiRead(${expr(p.base, ctx)}, ${JSON.stringify(p.name)})` : (p.base.type.intf || exceptionClass(BYNAME.get(p.base.type.name), BYNAME)) ? `abap.exceptionRead(${expr(p.base, ctx)}, ${JSON.stringify(p.name)})` : expr(p.base, ctx)}.${ident(p.name)}`;
     case "row_key": {
       const b = place(p.base, ctx);
-      const keys = p.keys.map((k) => `${k.line ? "r" : `r.${ident(k.name)}`} === ${expr(k.value, ctx)}`).join(" && ");
+      const keys = p.keys.map((k) => `${k.line ? "r" : `r.${keyName(k)}`} === ${expr(k.value, ctx)}`).join(" && ");
       return `${b}[((rows) => { const i = rows.findIndex((r) => ${keys}); if (i < 0) throw new abap.AbapError("CX_SY_ITAB_LINE_NOT_FOUND", "table expression"); return i; })(${b})]`;
     }
     case "row": {
@@ -354,6 +356,13 @@ function whereItem(w, row, ctx) {
 // a keyed row (row_key) is read out of its table too, so it is copied as a row is (critic round 1 on #1048)
 const moved = (e, ctx) => (composite(e.type) && (isPlace(e) || e.e === "row_key" || e.e === "const") ? `abap.copy(${expr(e, ctx)})` : expr(e, ctx));
 const boundRow = (table, tb, index) => ["data", "struct"].includes(table.row.k) ? `${tb}[${index}]` : `abap.bindRow(() => ${tb}, ${index})`;
+// a reference to a table row (#992): the checked one READ / LOOP ... REFERENCE INTO bind
+function rowWrap(x, ctx) {
+  const b = place(x.base, ctx);
+  const index = x.e === "row" ? `abap.Idx(${b}.length, ${expr(x.index, ctx)})`
+    : `((rows) => { const i = rows.findIndex((r) => ${x.keys.map((k) => `${k.line ? "r" : `r.${keyName(k)}`} === ${expr(k.value, ctx)}`).join(" && ")}); if (i < 0) throw new abap.AbapError("CX_SY_ITAB_LINE_NOT_FOUND", "table expression"); return i; })(${b})`;
+  return `((at) => ${rowRef(x.base.type, b, "at")})(${index})`;
+}
 const rowRef = (table, tb, index) => table.row.k === "struct" ? `abap.cell(${tb}[${index}], ${desc(table.row)}, ${tb})` : `abap.rowCell(() => ${tb}, ${index}, ${desc(table.row)})`;
 
 /* sorted secondary keys (frontend secondaryKey, ultra/json): as emit-go keyLoop / readSecKey */
@@ -757,7 +766,7 @@ function stmtLines(st, ctx, d) {
       // compares as a number (ultra/itab)
       const tb = place(st.table, ctx);
       const cmp = st.keys.map((k) => {
-        const [xv, yv] = k.line ? ["x", "y"] : [`x.${ident(k.name)}`, `y.${ident(k.name)}`];
+        const [xv, yv] = k.line ? ["x", "y"] : [`x.${keyName(k)}`, `y.${keyName(k)}`];
         if (k.type.k === "p") return `{ const c = abap.CmpP(${xv}, ${yv}); if (c !== 0) return c * ${k.desc ? -1 : 1}; }`;
         return `if (${xv} !== ${yv}) return (${xv} < ${yv} ? -1 : 1) * ${k.desc ? -1 : 1};`;
       });
@@ -783,7 +792,7 @@ function stmtLines(st, ctx, d) {
     case "insert_sorted": {
       const tb = place(st.table, ctx);
       const n = ctx.loop++;
-      const get = (r, k) => (k.line ? r : `${r}.${ident(k.name)}`);
+      const get = (r, k) => (k.line ? r : `${r}.${keyName(k)}`);
       const cmp = st.keys.map((k) => `if (${get(`r${n}`, k)} !== ${get(`v${n}`, k)}) return ${get(`r${n}`, k)} > ${get(`v${n}`, k)} ? 1 : -1;`).join(" ");
       return [`${t}{`, `${t}  const v${n} = ${st.value.e === "lrow" && composite(st.value.type) ? `abap.copy(${expr(st.value, ctx)})` : moved(st.value, ctx)};`, `${t}  const cmp${n} = (r${n}) => { ${cmp} return 0; };`,
         `${t}  let pos${n} = ${tb}.length; s.sy.subrc = 0;`,
@@ -813,12 +822,12 @@ function stmtLines(st, ctx, d) {
     case "read_key": {
       const tb = expr(st.table, ctx);
       const n = ctx.loop++;
-      const cond = st.keys.map((k) => (k.line ? `r${n} === ${expr(k.value, ctx)}` : `r${n}.${ident(k.name)} === ${expr(k.value, ctx)}`)).join(" && ");
+      const cond = st.keys.map((k) => (k.line ? `r${n} === ${expr(k.value, ctx)}` : `r${n}.${keyName(k)} === ${expr(k.value, ctx)}`)).join(" && ");
       const bind = st.fs ? `${ident(st.fs)} = r${n};` : st.refInto ? `${place(st.into, ctx)} = ${rowRef(st.table.type, tb, `i${n}`)};` : st.into ? `${place(st.into, ctx)} = ${composite(st.into.type) ? `abap.copy(r${n})` : `r${n}`};` : "";
       // ultra/events (fix round): a SORTED table, as emit-go
       if (st.sorted) {
         const kv = (j) => `k${n}_${j}`;
-        const get = (k) => (k.line ? `r${n}` : `r${n}.${ident(k.name)}`);
+        const get = (k) => (k.line ? `r${n}` : `r${n}.${keyName(k)}`);
         const all = st.keys.map((k, j) => `${get(k)} === ${kv(j)}`).join(" && ");
         const decl = st.keys.map((k, j) => `${t}  const ${kv(j)} = ${expr(k.value, ctx)};`);
         const found = `{ ${bind} s.sy.subrc = 0; s.sy.tabix = i${n} + 1; hit${n} = true; break; }`;
@@ -1105,7 +1114,7 @@ function expr(e, ctx) {
         : `case ${JSON.stringify(code)}: return ${expr(b, ctx)};`));
       return `(() => { switch (${sel}) { ${arms.join(" ")} } throw new abap.AbapError("NOT_COMPILED", ${JSON.stringify(`arithmetic: calculation type of ${e.text} with these operands: not measured`)}); })()`;
     }
-    case "wrap": return isPlace(e.x) ? bind(e.x, ctx) : `abap.cell(${expr(e.x, ctx)}, ${desc(e.x.type)})`;
+    case "wrap": return (e.x.e === "row" || e.x.e === "row_key") && isPlace(e.x.base) ? rowWrap(e.x, ctx) : isPlace(e.x) ? bind(e.x, ctx) : `abap.cell(${expr(e.x, ctx)}, ${desc(e.x.type)})`;
     case "unwrap": return unwrapTo(e.type, expr(e.x, ctx));
     // NEW #( v ) for a data reference: a new cell holding a copy of v
     case "new_data": return `abap.cell(${moved(e.value, ctx)}, ${desc(e.type.to)})`;
@@ -1216,6 +1225,6 @@ function fn(e, ctx) {
   return emitBuiltinJs(e, e.args.map((a) => expr(a, ctx)), FN);
 }
 
-const cond = (c, ctx) => emitCondition(c, ctx, {expr, zero, place, ident, cond});
+const cond = (c, ctx) => emitCondition(c, ctx, {expr, zero, place, ident, cond, keyName});
 
 void funcName;
