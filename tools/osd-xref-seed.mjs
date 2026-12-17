@@ -75,6 +75,8 @@ export const WIDTHS = {
  *  (a type implied by a named one) is blank; PROG is the program owning a
  *  PERFORM's form (TYPE U), which no row here is, so it is blank. */
 export const DEFAULTS = {WBCROSSGT: {DIRECT: "X"}, WBCROSSGTX: {DIRECT: "X"}};
+/** the columns of DEFAULTS' kind: written by insertStatements, not by the parse */
+const OPTIONAL = {CROSS: ["PROG"], WBCROSSGT: ["DIRECT", "INDIRECT"], WBCROSSGTX: ["DIRECT", "INDIRECT"]};
 
 // what the cache key carries besides the generation: bump it when what
 // tools/osd-xref.mjs derives changes and the tree does not
@@ -147,8 +149,12 @@ export async function rows(root = process.cwd(), options = {}) {
 /** four arrays of rows carrying the columns of their table, as strings */
 export function wellFormed(tables) {
   if (tables === null || typeof tables !== "object") return false;
+  // a column the parse has no value for (DEFAULTS, and the blank ones beside
+  // it) may be absent from a row; insertStatements fills it
+  const optional = (t, c) => OPTIONAL[t]?.includes(c) === true;
   return TABLES.every((t) => Array.isArray(tables[t]) && tables[t].every((row) =>
-    row !== null && typeof row === "object" && Object.keys(WIDTHS[t]).every((c) => typeof row[c] === "string")));
+    row !== null && typeof row === "object" && Object.keys(WIDTHS[t]).every((c) =>
+      typeof row[c] === "string" || (row[c] === undefined && optional(t, c)))));
 }
 
 /** Which generation the rows belong to. Everything the parse reads, and the

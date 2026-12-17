@@ -7,7 +7,7 @@ import {ServingRuntime} from "../tools/osd-runtime.mjs";
 import {applyAtStartup} from "../tools/osd-icf-apply.mjs";
 import {seedAtStartup} from "../tools/osd-xref-seed.mjs";
 import initSqlJs from "sql.js";
-import {TABLES, WIDTHS, applyRows, cacheKey, insertStatements, overlong, rows} from "../tools/osd-xref-seed.mjs";
+import {TABLES, WIDTHS, applyRows, cacheKey, insertStatements, overlong, rows, wellFormed} from "../tools/osd-xref-seed.mjs";
 import {runtimeRootFixture} from "./helpers/runtime-root.mjs";
 
 const runtimeFixture = runtimeRootFixture();
@@ -62,6 +62,12 @@ describe("tools/osd-xref-seed: the cross-reference on every host", function () {
     expect(wb).to.match(/\("otype", "name", "include", "direct", "indirect"\)/).and.to.match(/'X', ' '\);$/);
     const cross = sql.find((s) => s.startsWith('INSERT INTO "cross"'));
     expect(cross).to.match(/"prog"\)/).and.to.match(/, ' {40}'\);$/);
+  });
+
+  it("takes a warm swap's parse rows, which carry no DIRECT or PROG, and still refuses a row without a key", () => {
+    const empty = {WBCROSSGTX: [], D010INC: []};
+    expect(wellFormed({...empty, CROSS: [{TYPE: "F", NAME: "Z_FM", INCLUDE: "ZCL_A"}], WBCROSSGT: [{OTYPE: "TY", NAME: "ZIF_B", INCLUDE: "ZCL_A"}]})).to.equal(true);
+    expect(wellFormed({...empty, CROSS: [{TYPE: "F", INCLUDE: "ZCL_A"}], WBCROSSGT: []})).to.equal(false);
   });
 
   it("applying twice leaves the rows of one application", async () => {
