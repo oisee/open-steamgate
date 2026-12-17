@@ -2009,7 +2009,7 @@ function compiledFunctionCall(node, ctx, text, name) {
     const target = lvalue(node.findDirectExpression(Expressions.Target), ctx);
     if (target.type.k !== "dref") throw new Unsupported(`GET REFERENCE INTO a ${target.type.k}`);
     // @ts-expect-error -- abapiti form pending
-    return {s: "get_ref", target, value: convert(source(node.findDirectExpression(Expressions.Source), ctx), {k: "data"})};
+    return {s: "get_ref", target, value: convert(heldRow(source(node.findDirectExpression(Expressions.Source), ctx)), {k: "data"})};
   }
   // DESCRIBE FIELD x TYPE k: the type kind (cl_abap_typedescr=>typekind_*)
   if (isStmt(node, Statements.Describe)) {
@@ -3467,6 +3467,19 @@ const STRING_FNS = {
   return {e: "deref", base, text, type: to};
 }
 
+/** one component = value of a table expression's free key, for the
+ * expression itself and for line_exists( ): table_line, a component, or a
+ * component of a substructure, itab[ inner-name = v ] (#1005), whose path is
+ * walked one component at a time */
+/** @param {import("./ir.ts").Type} row @param {any} comp @param {any} value @param {import("@abaplint/core").Nodes.ExpressionNode} te @param {import("./frontend-types.ts").MethodContext} ctx @returns {import("./ir.ts").TableKey} */ function tableKey(row, comp, value, te, ctx) {
+  const cname = upper(comp.concatTokens());
+  if (cname === "TABLE_LINE") return {line: true, value: convert(source(value, ctx, row), row)};
+  let t = row; /** @type {string[]} */ const path = [];
+  for (const part of cname.split("-")) { const f = fieldOf(ctx, t, part, te.concatTokens()); path.push(f.name); t = f.type; }
+  const v = convert(source(value, ctx, t), t);
+  return path.length === 1 ? {name: path[0], value: v} : {name: path.join("-"), path, value: v};
+}
+
 /** tab[ n ] or tab[ component = value ... ]: the addressed row; a missing
  * row raises CX_SY_ITAB_LINE_NOT_FOUND. Keyed expressions use the same
  * component/value subset as line_exists and READ TABLE WITH KEY. */
@@ -3482,12 +3495,7 @@ const STRING_FNS = {
     if (!isExpr(comp, Expressions.ComponentChainSimple) || !isTok(inner[i + 1], "=") || !isExpr(inner[i + 2], Expressions.Source)) {
       throw new Unsupported(`table expression with a key: ${te.concatTokens()}`);
     }
-    const cname = upper(comp.concatTokens());
-    if (cname === "TABLE_LINE") keys.push({line: true, value: convert(source(inner[i + 2], ctx, place.type.row), place.type.row)});
-    else {
-      const f = fieldOf(ctx, place.type.row, cname, te.concatTokens());
-      keys.push({name: f.name, value: convert(source(inner[i + 2], ctx, f.type), f.type)});
-    }
+    keys.push(tableKey(place.type.row, comp, inner[i + 2], te, ctx));
   }
   if (keys.length === 0) throw new Unsupported(`table expression with a key: ${te.concatTokens()}`);
   return {e: "row_key", base: place, keys, type: place.type.row};
@@ -4013,6 +4021,20 @@ function localInterfaceConstant(id, attr, local, reg) {
 /* ------------------------------------------------------------- constructors */
 
 
+// A reference to a table row (REF #( itab[ n ] ), GET REFERENCE OF itab[ k = v ])
+// is the row's own and must survive rows added after it (#992): a table of
+// structures then holds its rows by address, as for ASSIGNING; the emitters
+// make it a checked row reference (abap.RowRef / RowDataRef, abap.cell /
+// rowCell), so it dumps once its row is deleted.
+/** @param {import("./frontend-types.ts").ValueExpr} value @returns {import("./frontend-types.ts").ValueExpr} */ function heldRow(value) {
+  // @ts-expect-error -- abapiti form pending
+  if ((value.e === "row" || value.e === "row_key") && value.base.type.k === "table" && value.base.type.row.k === "struct") {
+    // @ts-expect-error -- abapiti form pending
+    /** @type {import("./frontend-types.ts").Mutable<import("./frontend-types.ts").TableType>} */ const tableType = value.base.type; tableType.stable = true;
+  }
+  return value;
+}
+
 /** @param {import("./frontend-types.ts").ConstructorItem} c @param {import("./frontend-types.ts").MethodContext} ctx @param {import("./ir.ts").Type} [inferred] @returns {import("./frontend-types.ts").ValueExpr} */ function constructor(c, ctx, inferred) {
   if (c.kw === "CONV") {
     const to = namedType(c.typeNode, ctx, inferred);
@@ -4137,6 +4159,19 @@ function localInterfaceConstant(id, attr, local, reg) {
       return {dir: "importing", byValue: p.byValue, type: p.type, value: convert(source(src, ctx, p.type), p.type)};
     });
     return {e: "new", cls: to.name, args, type: to};
+  }
+  if (c.kw === "REF") {
+    // REF #( dobj ) / REF type( dobj ) (#992): a data reference to dobj itself,
+    // as GET REFERENCE OF dobj; for a table expression, to the table line
+    // (ABAP keyword documentation, REF constructor operator)
+    if (!c.body || !isExpr(c.body, Expressions.Source)) throw new Unsupported(`REF form: ${c.text}`);
+    const value = heldRow(source(c.body, ctx));
+    if (!PLACES.has(value.e)) throw new Unsupported(`REF of something that is not a data object: ${c.text}`);
+    const named = c.typeNode.concatTokens() === "#" ? undefined : namedType(c.typeNode, ctx, inferred);
+    /** @type {import("./ir.ts").Type} */ const to = named?.k === "dref" ? (named.to ?? {k: "data"}) : value.type;
+    if (named !== undefined && named.k !== "dref") throw new Unsupported(`REF ${c.typeNode.concatTokens()}: not a data reference type`);
+    if (to.k !== "data" && !sameType(to, value.type)) throw new Unsupported(`REF to another type than its operand: ${c.text}`);
+    return {...convert(value, {k: "data"}), type: named ?? {k: "dref", to: value.type}};
   }
   throw new Unsupported(`${c.kw} constructor expression`);
 }
@@ -5663,7 +5698,15 @@ function eventInfo(ctx, owner, evName) {
     for (const line of body?.getChildren() ?? []) {
       if (!isExpr(line, Expressions.ValueBodyLine)) throw new Unsupported(`VALUE for a table with ${line.concatTokens().slice(0, 30)}`);
       const inner = line.getChildren().filter((c) => !isTok(c));
-      if (to.row.k === "struct") rows.push(valueBody(line, to.row, ctx, text));
+      // ( dobj ): a whole structured row given as one data object, e.g. a
+      // table expression VALUE ty( ( rows[ 2 ] ) ) (#1010); it is copied in
+      if (to.row.k === "struct" && inner.length === 1 && isExpr(inner[0], Expressions.Source)) {
+        const whole = source(inner[0], ctx, to.row);
+        // a COND / SWITCH may hand a place through without a copy on either
+        // host (critic round 1 on #1048): refused rather than aliased
+        if (whole.e === "cond") throw new Unsupported(`VALUE table line given as COND / SWITCH: ${line.concatTokens().slice(0, 40)}`);
+        rows.push(sameType(whole.type, to.row) ? whole : convert(whole, to.row));
+      } else if (to.row.k === "struct") rows.push(valueBody(line, to.row, ctx, text));
       else if (inner.length === 1 && isExpr(inner[0], Expressions.Source)) rows.push(convert(source(inner[0], ctx, to.row), to.row));
       else throw new Unsupported(`VALUE table line ${line.concatTokens().slice(0, 30)}`);
     }
@@ -6721,12 +6764,7 @@ const FUNCTIONS = {
     if (!isExpr(comp, Expressions.ComponentChainSimple) || !isTok(inner[i + 1], "=") || !isExpr(inner[i + 2], Expressions.Source)) {
       throw new Unsupported(`table expression key form: ${te.concatTokens()}`);
     }
-    const cname = upper(comp.concatTokens());
-    if (cname === "TABLE_LINE") keys.push({line: true, value: convert(source(inner[i + 2], ctx, table.type.row), table.type.row)});
-    else {
-      const f = fieldOf(ctx, table.type.row, cname, te.concatTokens());
-      keys.push({name: f.name, value: convert(source(inner[i + 2], ctx, f.type), f.type)});
-    }
+    keys.push(tableKey(table.type.row, comp, inner[i + 2], te, ctx));
   }
   if (keys.length === 0) throw new Unsupported(`table expression key form: ${te.concatTokens()}`);
   return {c: "line_exists", table, keys};

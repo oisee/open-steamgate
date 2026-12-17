@@ -17,6 +17,7 @@
     "test/vscode-kernel-diagnostics.mjs",
     "test/vscode-launcher.mjs",
     "test/vscode-mcp-provider.mjs",
+    "test/vscode-vsp-install.mjs",
     "test/osd-warm-env.mjs",
     "test/vscode-serving-front.mjs",
     "test/vscode-vsix.mjs",

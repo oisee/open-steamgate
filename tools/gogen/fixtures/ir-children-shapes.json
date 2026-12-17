@@ -46,7 +46,7 @@
   {"shape":"Condition[c:data_bound]","kinds":["c:data_bound"],"keys":["c","x"],"childKeys":["x"]},
   {"shape":"Condition[c:in_range]","kinds":["c:in_range"],"keys":["c","value","range"],"childKeys":["value","range"]},
   {"shape":"Condition[c:line_exists]","kinds":["c:line_exists"],"keys":["c","table","keys"],"childKeys":["table","keys"]},
-  {"shape":"TableKey","kinds":[],"keys":["name","line","value"],"childKeys":["value"]},
+  {"shape":"TableKey","kinds":[],"keys":["name","path","line","value"],"childKeys":["value"]},
   {"shape":"Condition[c:tableeq]","kinds":["c:tableeq"],"keys":["c","op","l","r","a","b","rowEq"],"childKeys":["l","r","a","b","rowEq"]},
   {"shape":"Condition[c:true]","kinds":["c:true"],"keys":["c"],"childKeys":[]},
   {"shape":"Condition[c:refeq]","kinds":["c:refeq"],"keys":["c","op","l","r"],"childKeys":["l","r"]},

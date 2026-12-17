@@ -398,6 +398,17 @@ func RowByKey[T any](table *[]T, match func(T) bool) *T {
 	panic(ArithmeticError{Class: "CX_SY_ITAB_LINE_NOT_FOUND", Op: "table expression"})
 }
 
+// RowIndexByKey is the index of a keyed table expression's row, for a
+// reference to it (REF #( itab[ k = v ] ), #992).
+func RowIndexByKey[T any](table *[]T, match func(T) bool) int {
+	for i := range *table {
+		if match((*table)[i]) {
+			return i
+		}
+	}
+	panic(ArithmeticError{Class: "CX_SY_ITAB_LINE_NOT_FOUND", Op: "table expression"})
+}
+
 // InsertAt is INSERT ... INDEX i for a checked 1-based index.
 func InsertAt[T any](s []T, i int32, v T) []T {
 	var zero T
