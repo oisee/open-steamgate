@@ -16,8 +16,12 @@
 "! source. X=>name and X~name are looked up in X's source through the host
 "! (SEARCH, READ); ME->name in the source itself. Not served, and answered as
 "! a NavigationFailure rather than a guess: a component (ls_row-field), a
-"! name behind a variable (lo_obj->name), a keyword (a system's IF goes to
-"! its ENDIF), and a name that is neither declared here nor an object.
+"! name behind a variable (lo_obj->name), a keyword other than an opening
+"! one, and a name that is neither declared here nor an object. An opening
+"! keyword (METHOD, IF, LOOP, DO, WHILE, CASE, TRY, FORM, FUNCTION, MODULE)
+"! at the start of a statement goes to its closing statement, nesting
+"! counted, as on A4H: METHOD to its ENDMETHOD, IF to its ENDIF; METHODS
+"! there is a 400.
 CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES zif_osd_adt_route.
@@ -44,6 +48,9 @@ CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
     CLASS-METHODS declaration IMPORTING iv_source TYPE string iv_name TYPE string iv_line TYPE i DEFAULT 0
       iv_implementation TYPE abap_bool DEFAULT abap_false
       RETURNING VALUE(rs_position) TYPE ty_position.
+    "! the closing statement of the opening keyword at is_position
+    CLASS-METHODS counterpart IMPORTING iv_source TYPE string is_position TYPE ty_position
+      RETURNING VALUE(rs_position) TYPE ty_position.
     "! the first place iv_name is written in iv_source (an object's own name)
     CLASS-METHODS first IMPORTING iv_source TYPE string iv_name TYPE string
       RETURNING VALUE(rs_position) TYPE ty_position.
@@ -62,6 +69,10 @@ CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
     CLASS-METHODS words IMPORTING iv_source TYPE string EXPORTING et_words TYPE tt_word et_lines TYPE string_table.
     CLASS-METHODS declares IMPORTING it_words TYPE tt_word iv_at TYPE i iv_name TYPE string
       iv_implementation TYPE abap_bool RETURNING VALUE(rv_yes) TYPE abap_bool.
+    "! the word under the cursor (column from 0, then from 1); 0 if none
+    CLASS-METHODS locate IMPORTING it_words TYPE tt_word is_position TYPE ty_position
+      EXPORTING ev_at TYPE i ev_offset TYPE i.
+    CLASS-METHODS closer IMPORTING iv_opener TYPE string RETURNING VALUE(rv_closer) TYPE string.
     CLASS-METHODS head_declares IMPORTING iv_head TYPE string RETURNING VALUE(rv_yes) TYPE abap_bool.
     CLASS-METHODS text_at IMPORTING it_words TYPE tt_word iv_at TYPE i RETURNING VALUE(rv_text) TYPE string.
     CLASS-METHODS bare IMPORTING iv_text TYPE string RETURNING VALUE(rv_text) TYPE string.
@@ -157,7 +168,6 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     DATA ls_hit TYPE ty_word.
     DATA ls_before TYPE ty_word.
     DATA lv_at TYPE i.
-    DATA lv_pass TYPE i.
     DATA lv_from TYPE i.
     DATA lv_offset TYPE i.
     DATA lv_line TYPE string.
@@ -175,23 +185,8 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
       RETURN.
     ENDIF.
     words( EXPORTING iv_source = iv_source IMPORTING et_words = lt_words et_lines = lt_lines ).
-*   the column as a system takes it (from 0) first, then from 1, the way
-*   vsp documents its own
-    DO 2 TIMES.
-      lv_pass = sy-index - 1.
-      LOOP AT lt_words INTO ls_word WHERE line = is_position-line.
-        IF is_position-column - lv_pass >= ls_word-col
-            AND is_position-column - lv_pass < ls_word-col + strlen( ls_word-text ).
-          ls_hit = ls_word.
-          lv_at = sy-tabix.
-          lv_offset = is_position-column - lv_pass - ls_word-col.
-          EXIT.
-        ENDIF.
-      ENDLOOP.
-      IF lv_at > 0.
-        EXIT.
-      ENDIF.
-    ENDDO.
+    locate( EXPORTING it_words = lt_words is_position = is_position IMPORTING ev_at = lv_at ev_offset = lv_offset ).
+    READ TABLE lt_words INTO ls_hit INDEX lv_at.
     IF lv_at = 0 OR ( ls_hit-kind <> `name` AND ls_hit-kind <> `keyword` ).
       RETURN.
     ENDIF.
@@ -249,6 +244,73 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     IF rs_target-name IS NOT INITIAL.
       rs_target-found = abap_true.
     ENDIF.
+  ENDMETHOD.
+
+  METHOD locate.
+    DATA ls_word TYPE ty_word.
+    DATA lv_pass TYPE i.
+    CLEAR: ev_at, ev_offset.
+*   the column as a system takes it (from 0) first, then from 1, the way
+*   vsp documents its own
+    DO 2 TIMES.
+      lv_pass = sy-index - 1.
+      LOOP AT it_words INTO ls_word WHERE line = is_position-line.
+        IF is_position-column - lv_pass >= ls_word-col
+            AND is_position-column - lv_pass < ls_word-col + strlen( ls_word-text ).
+          ev_at = sy-tabix.
+          ev_offset = is_position-column - lv_pass - ls_word-col.
+          RETURN.
+        ENDIF.
+      ENDLOOP.
+    ENDDO.
+  ENDMETHOD.
+
+  METHOD closer.
+    CASE iv_opener.
+      WHEN `METHOD` OR `IF` OR `LOOP` OR `DO` OR `WHILE` OR `CASE` OR `TRY` OR `FORM` OR `FUNCTION` OR `MODULE`.
+        rv_closer = `END` && iv_opener.
+    ENDCASE.
+  ENDMETHOD.
+
+  METHOD counterpart.
+    DATA lt_words TYPE tt_word.
+    DATA lt_lines TYPE string_table.
+    DATA ls_word TYPE ty_word.
+    DATA lv_at TYPE i.
+    DATA lv_offset TYPE i.
+    DATA lv_opener TYPE string.
+    DATA lv_closer TYPE string.
+    DATA lv_text TYPE string.
+    DATA lv_depth TYPE i.
+    IF is_position-found = abap_false.
+      RETURN.
+    ENDIF.
+    words( EXPORTING iv_source = iv_source IMPORTING et_words = lt_words et_lines = lt_lines ).
+    locate( EXPORTING it_words = lt_words is_position = is_position IMPORTING ev_at = lv_at ev_offset = lv_offset ).
+    READ TABLE lt_words INTO ls_word INDEX lv_at.
+    IF lv_at = 0 OR ls_word-kind <> `keyword` OR ls_word-index <> 1.
+      RETURN.
+    ENDIF.
+    lv_opener = to_upper( ls_word-text ).
+    lv_closer = closer( lv_opener ).
+    IF lv_closer IS INITIAL.
+      RETURN.
+    ENDIF.
+    lv_at = lv_at + 1.
+    LOOP AT lt_words INTO ls_word FROM lv_at WHERE index = 1.
+      lv_text = to_upper( ls_word-text ).
+      IF lv_text = lv_opener.
+        lv_depth = lv_depth + 1.
+      ELSEIF lv_text = lv_closer.
+        IF lv_depth = 0.
+          rs_position-line = ls_word-line.
+          rs_position-column = ls_word-col.
+          rs_position-found = abap_true.
+          RETURN.
+        ENDIF.
+        lv_depth = lv_depth - 1.
+      ENDIF.
+    ENDLOOP.
   ENDMETHOD.
 
   METHOD head_declares.
@@ -491,6 +553,11 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     ls_position = position( lv_uri ).
     ls_target = target( iv_source = lv_source is_position = ls_position ).
     IF ls_target-found = abap_false.
+      ls_at = counterpart( iv_source = lv_source is_position = ls_position ).
+      IF ls_at-found = abap_true.
+        rs_response = zcl_osd_adt_entity=>send( is_request = is_request iv_body = document( iv_uri = lv_path is_position = ls_at ) iv_type = c_type ).
+        RETURN.
+      ENDIF.
       lx_error = failure( `No name to navigate to at this position` ).
       RAISE EXCEPTION lx_error.
     ENDIF.

@@ -17,9 +17,35 @@ CLASS ltcl_navigation DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HAR
     METHODS nothing_here FOR TESTING.
     METHODS component FOR TESTING.
     METHODS one_based_column FOR TESTING.
+    METHODS keyword_pairs FOR TESTING.
 ENDCLASS.
 
 CLASS ltcl_navigation IMPLEMENTATION.
+
+  METHOD keyword_pairs.
+    DATA lt_lines TYPE string_table.
+    DATA lv_source TYPE string.
+    DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+*   METHOD in the class above goes to its ENDMETHOD (A4H: #start=<line>,<column of ENDMETHOD>)
+    ls_at = zcl_osd_adt_navigation=>counterpart( iv_source = mv_source is_position = at( iv_line = 10 iv_word = `METHOD` ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 17 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 2 ).
+*   nesting is counted
+    APPEND `IF a = 1.` TO lt_lines.
+    APPEND `  IF b = 2.` TO lt_lines.
+    APPEND `  ENDIF.` TO lt_lines.
+    APPEND `ENDIF.` TO lt_lines.
+    CONCATENATE LINES OF lt_lines INTO lv_source SEPARATED BY cl_abap_char_utilities=>newline.
+    ls_position-line = 1.
+    ls_position-found = abap_true.
+    ls_at = zcl_osd_adt_navigation=>counterpart( iv_source = lv_source is_position = ls_position ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 4 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 0 ).
+*   METHODS opens nothing (A4H: 400)
+    ls_at = zcl_osd_adt_navigation=>counterpart( iv_source = mv_source is_position = at( iv_line = 4 iv_word = `METHODS` ) ).
+    cl_abap_unit_assert=>assert_false( ls_at-found ).
+  ENDMETHOD.
 
   METHOD setup.
     DATA lt_lines TYPE string_table.
