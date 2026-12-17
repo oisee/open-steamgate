@@ -102,7 +102,10 @@ Workers other than the primary still own independent ENQ tables, as in the
 note. This slice does not claim pool-wide lock synchronization or crash
 durability for an in-memory database. Default behavior remains switched off.
 
-**Before the switch is turned on by default** (open items from review):
+**Before the switch is turned on by default** (open items from review).
+The switch is on by default in child mode since 2026-12-17 (port-plan.md,
+B5): the first two items below are open risks of that default, the last
+two accepted costs.
 - A step without an ADT context (the G.8 editor's ZCL_OSD_EDIT ACTIVATE) is
   still answered "live after the step" before publication, and a failed
   publication there is not reported. Record the outcome where the editor
