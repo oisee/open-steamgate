@@ -106,6 +106,10 @@ CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
     CLASS-METHODS failure IMPORTING iv_message TYPE string RETURNING VALUE(ro_error) TYPE REF TO zcx_osd_adt.
     CLASS-METHODS source_uri IMPORTING iv_type TYPE string iv_name TYPE string
       RETURNING VALUE(rv_uri) TYPE string.
+    "! the place a name lives outside this source: a parameter of METHOD
+    "! intf~m in the interface, a global object, X=>name / X~name in X
+    CLASS-METHODS elsewhere IMPORTING is_target TYPE ty_target iv_source TYPE string iv_line TYPE i
+      iv_implementation TYPE abap_bool EXPORTING ev_uri TYPE string es_at TYPE ty_position RAISING zcx_osd_adt.
     CLASS-METHODS answer IMPORTING is_request TYPE zif_osd_adt_route=>ty_request iv_uri TYPE string
       is_position TYPE ty_position RETURNING VALUE(rs_response) TYPE zif_osd_adt_route=>ty_response.
 ENDCLASS.
@@ -665,6 +669,68 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD elsewhere.
+    DATA lv_type TYPE string.
+    DATA lv_target_uri TYPE string.
+    DATA lv_method TYPE string.
+    DATA lv_interface TYPE string.
+    DATA ls_at TYPE ty_position.
+    DATA ls_read TYPE zcl_osd_adt_host=>ty_read.
+    DATA lx_error TYPE REF TO zcx_osd_adt.
+    CLEAR: ev_uri, es_at.
+    zcl_osd_adt_host=>require( `SEARCH` ).
+    zcl_osd_adt_host=>require( `READ` ).
+    IF is_target-qualifier IS INITIAL.
+*     a parameter of METHOD intf~m lives in the interface's METHODS
+      lv_method = enclosing( iv_source = iv_source iv_line = iv_line ).
+      IF lv_method CS `~`.
+        SPLIT lv_method AT `~` INTO lv_interface lv_method.
+        lv_type = zcl_osd_adt_whereused=>type_of( lv_interface ).
+        lv_target_uri = source_uri( iv_type = lv_type iv_name = lv_interface ).
+        IF lv_target_uri CS `/source/main`.
+          ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = lv_interface ).
+          ls_at = parameter( iv_source = ls_read-source iv_method = lv_method iv_name = is_target-name ).
+          IF ls_at-found = abap_true.
+            ev_uri = lv_target_uri.
+            es_at = ls_at.
+            RETURN.
+          ENDIF.
+        ENDIF.
+      ENDIF.
+*     a global object of that name: its first mention of itself
+      lv_type = zcl_osd_adt_whereused=>type_of( is_target-name ).
+      lv_target_uri = source_uri( iv_type = lv_type iv_name = is_target-name ).
+      IF lv_target_uri IS INITIAL.
+        lx_error = failure( |{ is_target-name } is not declared here and names no object| ).
+        RAISE EXCEPTION lx_error.
+      ENDIF.
+      CLEAR ls_at.
+      IF lv_target_uri CS `/source/main`.
+        ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = is_target-name ).
+        ls_at = first( iv_source = ls_read-source iv_name = is_target-name ).
+      ENDIF.
+      ev_uri = lv_target_uri.
+      es_at = ls_at.
+      RETURN.
+    ENDIF.
+*   X=>name, X~name: the declaration at class level of X's own source
+    lv_type = zcl_osd_adt_whereused=>type_of( is_target-qualifier ).
+    lv_target_uri = source_uri( iv_type = lv_type iv_name = is_target-qualifier ).
+    IF lv_target_uri NS `/source/main`.
+      lx_error = failure( |{ is_target-qualifier } names no object with a source| ).
+      RAISE EXCEPTION lx_error.
+    ENDIF.
+    ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = is_target-qualifier ).
+    ls_at = declaration( iv_source = ls_read-source iv_name = is_target-name
+      iv_implementation = iv_implementation iv_class_only = abap_true ).
+    IF ls_at-found = abap_false.
+      lx_error = failure( |{ is_target-name } is not declared in { is_target-qualifier }| ).
+      RAISE EXCEPTION lx_error.
+    ENDIF.
+    ev_uri = lv_target_uri.
+    es_at = ls_at.
+  ENDMETHOD.
+
   METHOD zif_osd_adt_route~handle.
     DATA lv_uri TYPE string.
     DATA lv_filter TYPE string.
@@ -675,10 +741,7 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     DATA lv_source TYPE string.
     DATA lv_implementation TYPE abap_bool.
     DATA lv_own TYPE abap_bool.
-    DATA lv_type TYPE string.
     DATA lv_target_uri TYPE string.
-    DATA lv_method TYPE string.
-    DATA lv_interface TYPE string.
     DATA lv_name TYPE string.
     DATA ls_object TYPE zcl_osd_adt_types=>ty_object.
     DATA ls_position TYPE ty_position.
@@ -755,53 +818,8 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
       lx_error = failure( |{ ls_target-name } is not declared in this class (an inherited one is not resolved)| ).
       RAISE EXCEPTION lx_error.
     ENDIF.
-    zcl_osd_adt_host=>require( `SEARCH` ).
-    zcl_osd_adt_host=>require( `READ` ).
-    IF ls_target-qualifier IS INITIAL.
-*     a parameter of METHOD intf~m lives in the interface's METHODS
-      lv_method = enclosing( iv_source = lv_source iv_line = ls_position-line ).
-      IF lv_method CS `~`.
-        SPLIT lv_method AT `~` INTO lv_interface lv_method.
-        lv_type = zcl_osd_adt_whereused=>type_of( lv_interface ).
-        lv_target_uri = source_uri( iv_type = lv_type iv_name = lv_interface ).
-        IF lv_target_uri CS `/source/main`.
-          ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = lv_interface ).
-          ls_at = parameter( iv_source = ls_read-source iv_method = lv_method iv_name = ls_target-name ).
-          IF ls_at-found = abap_true.
-            rs_response = answer( is_request = is_request iv_uri = lv_target_uri is_position = ls_at ).
-            RETURN.
-          ENDIF.
-        ENDIF.
-      ENDIF.
-*     a global object of that name: its first mention of itself
-      lv_type = zcl_osd_adt_whereused=>type_of( ls_target-name ).
-      lv_target_uri = source_uri( iv_type = lv_type iv_name = ls_target-name ).
-      IF lv_target_uri IS INITIAL.
-        lx_error = failure( |{ ls_target-name } is not declared here and names no object| ).
-        RAISE EXCEPTION lx_error.
-      ENDIF.
-      CLEAR ls_at.
-      IF lv_target_uri CS `/source/main`.
-        ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = ls_target-name ).
-        ls_at = first( iv_source = ls_read-source iv_name = ls_target-name ).
-      ENDIF.
-      rs_response = answer( is_request = is_request iv_uri = lv_target_uri is_position = ls_at ).
-      RETURN.
-    ENDIF.
-*   X=>name, X~name: the declaration at class level of X's own source
-    lv_type = zcl_osd_adt_whereused=>type_of( ls_target-qualifier ).
-    lv_target_uri = source_uri( iv_type = lv_type iv_name = ls_target-qualifier ).
-    IF lv_target_uri NS `/source/main`.
-      lx_error = failure( |{ ls_target-qualifier } names no object with a source| ).
-      RAISE EXCEPTION lx_error.
-    ENDIF.
-    ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = ls_target-qualifier ).
-    ls_at = declaration( iv_source = ls_read-source iv_name = ls_target-name
-      iv_implementation = lv_implementation iv_class_only = abap_true ).
-    IF ls_at-found = abap_false.
-      lx_error = failure( |{ ls_target-name } is not declared in { ls_target-qualifier }| ).
-      RAISE EXCEPTION lx_error.
-    ENDIF.
+    elsewhere( EXPORTING is_target = ls_target iv_source = lv_source iv_line = ls_position-line
+      iv_implementation = lv_implementation IMPORTING ev_uri = lv_target_uri es_at = ls_at ).
     rs_response = answer( is_request = is_request iv_uri = lv_target_uri is_position = ls_at ).
   ENDMETHOD.
 
