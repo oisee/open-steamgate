@@ -353,6 +353,13 @@ function whereItem(w, row, ctx) {
 }
 const moved = (e, ctx) => (composite(e.type) && (isPlace(e) || e.e === "const") ? `abap.copy(${expr(e, ctx)})` : expr(e, ctx));
 const boundRow = (table, tb, index) => ["data", "struct"].includes(table.row.k) ? `${tb}[${index}]` : `abap.bindRow(() => ${tb}, ${index})`;
+// a reference to a table row (#992): the checked one READ / LOOP ... REFERENCE INTO bind
+function rowWrap(x, ctx) {
+  const b = place(x.base, ctx);
+  const index = x.e === "row" ? `abap.Idx(${b}.length, ${expr(x.index, ctx)})`
+    : `((rows) => { const i = rows.findIndex((r) => ${x.keys.map((k) => `${k.line ? "r" : `r.${ident(k.name)}`} === ${expr(k.value, ctx)}`).join(" && ")}); if (i < 0) throw new abap.AbapError("CX_SY_ITAB_LINE_NOT_FOUND", "table expression"); return i; })(${b})`;
+  return `((at) => ${rowRef(x.base.type, b, "at")})(${index})`;
+}
 const rowRef = (table, tb, index) => table.row.k === "struct" ? `abap.cell(${tb}[${index}], ${desc(table.row)}, ${tb})` : `abap.rowCell(() => ${tb}, ${index}, ${desc(table.row)})`;
 
 /* sorted secondary keys (frontend secondaryKey, ultra/json): as emit-go keyLoop / readSecKey */
@@ -1104,7 +1111,7 @@ function expr(e, ctx) {
         : `case ${JSON.stringify(code)}: return ${expr(b, ctx)};`));
       return `(() => { switch (${sel}) { ${arms.join(" ")} } throw new abap.AbapError("NOT_COMPILED", ${JSON.stringify(`arithmetic: calculation type of ${e.text} with these operands: not measured`)}); })()`;
     }
-    case "wrap": return isPlace(e.x) ? bind(e.x, ctx) : `abap.cell(${expr(e.x, ctx)}, ${desc(e.x.type)})`;
+    case "wrap": return (e.x.e === "row" || e.x.e === "row_key") && isPlace(e.x.base) ? rowWrap(e.x, ctx) : isPlace(e.x) ? bind(e.x, ctx) : `abap.cell(${expr(e.x, ctx)}, ${desc(e.x.type)})`;
     case "unwrap": return unwrapTo(e.type, expr(e.x, ctx));
     // NEW #( v ) for a data reference: a new cell holding a copy of v
     case "new_data": return `abap.cell(${moved(e.value, ctx)}, ${desc(e.type.to)})`;
