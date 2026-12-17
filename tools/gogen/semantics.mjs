@@ -75,6 +75,8 @@ const EXPECT = {
   ZCL_GOGEN_T_VALROW: "4/2b/9z/3c/1a",
   // Unmeasured: ABAP keyword documentation, a key component of a substructure (#1005).
   ZCL_GOGEN_T_NESTKEY: "2/3/a/20/X/30/none",
+  // int8 conversions: #538 measured by abapiti (SAP ABAP Platform 7.58), #1007 / #1008 unmeasured.
+  ZCL_GOGEN_T_I8MIX: "42/8000000000/-17/7/7/7.00/3/5/9/4",
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).

@@ -70,6 +70,11 @@ func MoveData(dst, src Data) {
 		case 'F':
 			*p = F2I(*src.P.(*float64))
 			return
+		case '8':
+			// int8 into a generic i (#1007): the int8->i rule, an
+			// overflow outside the range of i
+			*p = I8ToI(*src.P.(*int64))
+			return
 		case 'C', 'g':
 			*p = ParseI(*src.P.(*string))
 			return
@@ -80,6 +85,9 @@ func MoveData(dst, src Data) {
 		case 'I':
 			*p = float64(*src.P.(*int32))
 			return
+		case '8':
+			*p = float64(*src.P.(*int64))
+			return
 		case 'F':
 			*p = *src.P.(*float64)
 			return
@@ -88,8 +96,16 @@ func MoveData(dst, src Data) {
 			return
 		}
 	case '8':
-		if sk == '8' {
+		switch sk {
+		case '8':
 			*dst.P.(*int64) = *src.P.(*int64)
+			return
+		case 'I':
+			// an i or f into a generic int8 (critic on #1056)
+			*dst.P.(*int64) = int64(*src.P.(*int32))
+			return
+		case 'F':
+			*dst.P.(*int64) = F2I8(*src.P.(*float64))
 			return
 		}
 	case 'g':

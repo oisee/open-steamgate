@@ -1,5 +1,5 @@
 // @ts-check
-import {Expressions, Unsupported, upper, I, F, P31, S, XS, numeric} from "./frontend-base.mjs";
+import {Expressions, Unsupported, upper, I, F, INT8, P31, S, XS, numeric} from "./frontend-base.mjs";
 // Overloaded numeric built-ins, with explicit result types for both emitters.
 // @ts-expect-error -- abapiti form pending
 export function builtin(name, direct, named, ctx, api, calc) {
@@ -34,7 +34,8 @@ export function builtin(name, direct, named, ctx, api, calc) {
     // @ts-expect-error -- abapiti form pending
     const vals = named.findDirectExpressions(Expressions.ParameterS).map((p) => source(p.findDirectExpression(Expressions.Source), ctx));
     // @ts-expect-error -- abapiti form pending
-    const t = vals.some((v) => v.type.k === "f") ? F : vals.every((v) => v.type.k === "i") ? I : null;
+    // the calculation type of the arguments: f, else int8 over i and int8 (#1008), else i
+    const t = vals.some((v) => v.type.k === "f") ? F : vals.every((v) => v.type.k === "i") ? I : vals.every((v) => v.type.k === "i" || v.type.k === "int8") ? INT8 : null;
     // @ts-expect-error -- abapiti form pending
     if (t === null) throw new Unsupported(`${name}( ) over ${vals.map((v) => v.type.k).join(",")}`);
     // @ts-expect-error -- abapiti form pending
