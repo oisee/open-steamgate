@@ -2762,7 +2762,7 @@ function desktopOutputs(context) {
 function activate(context) {
   const [output, classrunOutput, systemOutput] = desktopOutputs(context);
   require("./abapgit-zip-command.js").registerAbapgitZipCommand(vscode, context, output, osdHomeOf, isOpenSteamgatePath);
-  require("./mcp-provider.js").registerMcpProvider(vscode, context, output);
+  const mcpServers = require("./mcp-provider.js").registerMcpProvider(vscode, context, output, () => activeController?.launcher?.osdHome ?? osdHomeOf() ?? (() => { const seed = bundledSeedDir(context); return seed && bundledHomeDir(context, seed); })());
   require("./hana-extract-command.js").registerHanaExtractCommand(vscode, context, output, () => [activeController?.launcher?.osdHome, osdHomeOf(), (() => { try { const seed = bundledSeedDir(context); return seed && bundledHomeDir(context, seed); } catch { return undefined; } })()]);
   // The cleanup is synchronous and precedes this window's own launcher.
   // A live lock from another window protects its home.
@@ -2784,6 +2784,8 @@ function activate(context) {
   }
   const controller = new SystemController(context, systemOutput);
   activeController = controller;
+  // a start or a stop can make the system's home (and so `osd mcp`) appear
+  context.subscriptions.push(controller.onDidChange(() => mcpServers.refresh()));
   kernelDiagnostics = registerKernelDiagnostics(vscode, context, output, {
     onCount: (count) => { kernelFindingCount = count; },
     resolveFile: (object) => resolveKernelObjectFile(object, {
