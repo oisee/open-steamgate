@@ -95,16 +95,17 @@ What go to definition resolves, and what it refuses:
 
 - **Searched by scope, in this order:**
   1. the block around the cursor (METHOD, FORM, FUNCTION, MODULE);
-  2. the parameters of that method, in its own METHODS statement (for `METHOD intf~m`, in the interface);
-  3. the source outside every block.
+  2. the parameters of that method, in its own METHODS statement;
+  3. for `METHOD intf~m`, the parameters in the interface's source;
+  4. the class the cursor is in, and the program around every class.
 
-  `ME->name` and `<own class>=>name` search only the last of these. `X=>name` and `X~name` are looked up in X's source. A bare name declared nowhere goes to the global object of that name, if there is one.
+  Several classes in one source (a test include, a program with local classes) each keep their own attributes, parameters and methods. `ME->name` and `<own class>=>name` search only step 4. `X=>name` and `X~name` are looked up in X's source. A bare name declared nowhere goes to the global object of that name only where a type or an object stands: after `TYPE`, `REF TO`, `INTERFACES`, `FROM`, `NEW`, `CAST`, `CATCH` or `RAISING`, or in front of `=>` or `~`.
 - **Keywords.** An opening keyword (`METHOD`, `IF`, `LOOP`, …) goes to its closing statement within its block, as on A4H. A word the scanner calls a keyword (`RESULT`, `NAME`) resolves where it is declared.
 - **Refused with a 400 `NavigationFailure`:**
   - a structure component (`ls_row-field`);
   - a name reached through a variable (`lo_obj->name`);
-  - a name inherited from a superclass;
-  - a FORM's USING and CHANGING parameters;
+  - a name inherited from a superclass, and inside a `REDEFINITION` a name the method itself does not declare (its parameters are the superclass's);
+  - a FORM's USING and CHANGING parameters and a function module's parameters (they are declared in comments), even when a table has the same name;
   - a keyword that opens nothing and is declared nowhere.
 
   The resolver reads words (`ZCL_OSD_ABAP_TOKENS`), not the grammar. A wrong place answered with a 200 is worse than a refusal, so where the words do not settle it, it refuses.
