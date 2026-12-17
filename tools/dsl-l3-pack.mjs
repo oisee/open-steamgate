@@ -36,8 +36,8 @@ function checkStage(stage) {
   return names.filter((f) => f !== receiptName);
 }
 
-/** Plan in memory: --list writes no stage, zip, manifest or receipt (the DSL engine it renders
- *  through boots the built runtime like `dsl-l3 build` does; tools/dsl-engine.mjs). */
+/** Plan in memory: --list writes no stage, zip, manifest or receipt.
+ *  Rendering uses the cached lean engine; no database or packs are booted. */
 export async function collectSet(file, {ddic = [], include = [], withDdic = false} = {}) {
   const options = {ddic: [...DEFAULT_DDIC, ...ddic]};
   const doc = yaml.load(readFileSync(file, 'utf8'), {schema: yaml.FAILSAFE_SCHEMA});

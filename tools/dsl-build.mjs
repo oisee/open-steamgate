@@ -17,7 +17,7 @@ import {modelR1, modelR2, modelR3} from "./lift.mjs";
 import {abapModel, constantsModel, methodTableModel} from "./dsl-abap.mjs";
 import {buildDaemonModel, traceNodes} from "./dsl-daemons.mjs";
 import {reportModel} from "./dsl-report-model.mjs";
-import {builtEngine} from "./dsl-engine.mjs";
+import {renderTemplate} from "./dsl-engine-client.mjs";
 
 // ---------------------------------------------------------------- scanner --
 
@@ -373,51 +373,9 @@ export const PROFILES = ["abap", "sqlscript", "text", "xml"];
 
 // ----------------------------------------------------------------- engine --
 
-let engineBoot;
-async function engine() {
-  engineBoot ??= (async () => {
-    // the runtime boot talks on stdout; a build's output is its own
-    const log = console.log;
-    console.log = (...items) => console.error(...items);
-    try {
-      await builtEngine();
-      for (const name of ["zcl_osd_tpl", "zcl_ajson", "zcl_osd_dsl_profile"]) await import(`../output/${name}.clas.mjs`);
-    } finally {
-      console.log = log;
-    }
-    return globalThis.abap;
-  })();
-  return engineBoot;
-}
-
-// Render through ZCL_OSD_TPL: {text, trace: [{line, template, template_line, path}], result, json}.
-// An engine refusal is an Error whose message is the engine's text.
-export async function renderWithEngine(template, data, partials = {}, name = "main", escape = "none") {
-  const abap = await engine();
-  const box = (value) => new abap.types.String().set(value);
-  const row = () => new abap.types.Structure({name: new abap.types.String(), template: new abap.types.String()});
-  const table = new abap.types.Table(row());
-  for (const [partial, source] of Object.entries(partials)) {
-    const entry = row();
-    entry.get().name.set(partial);
-    entry.get().template.set(source);
-    table.append(entry);
-  }
-  const json = await abap.Classes.ZCL_AJSON.parse({iv_json: box(JSON.stringify(data))});
-  let result;
-  try {
-    result = await abap.Classes.ZCL_OSD_TPL.render({iv_template: box(template), ii_data: json, it_partials: table, iv_name: box(name), iv_escape: box(escape)});
-  } catch (error) {
-    if (error.text?.get) throw new Error(error.text.get(), {cause: error});
-    throw error;
-  }
-  const text = (await abap.Classes.ZCL_OSD_TPL.to_string({is_result: result})).get();
-  const trace = result.get().trace.array().map((entry) => ({
-    contributors: entry.get().contributors.array().map(c => ({invocation:c.get().invocation.get(),template: c.get().template.get(), template_line: c.get().template_line.get(), path: c.get().path.get()})),
-    line: entry.get().line.get(), template: entry.get().template.get(),
-    template_line: entry.get().template_line.get(), path: entry.get().path.get(),
-  }));
-  return {text, trace, result, json};
+// Plain render results cross the dedicated engine process; ABAP values stay there.
+export async function renderWithEngine(template, data, partials = {}, name = "main", escape = "none", profile) {
+  return renderTemplate({template, data, partials, name, escape, profile});
 }
 
 async function profileFindings(profile, rendered, model) {
@@ -428,12 +386,7 @@ async function profileFindings(profile, rendered, model) {
     return [{severity: "E", line, template_line: rendered.trace[line - 1]?.template_line ?? 0,
       rule: "xml", text: validity.err.msg, node: traceNodes(model, rendered.trace)[line - 1]?.node ?? ""}];
   }
-  const abap = await engine();
-  const findings = await abap.Classes.ZCL_OSD_DSL_PROFILE.check({
-    iv_profile: new abap.types.String().set(profile), iv_strict: new abap.types.Character(1).set(""),
-    is_result: rendered.result, io_model: rendered.json,
-  });
-  return findings.array().map((finding) => Object.fromEntries(Object.entries(finding.get()).map(([key, value]) => [key, value.get()])));
+  return rendered.findings;
 }
 
 // ------------------------------------------------------------------ build --
@@ -579,7 +532,7 @@ export async function buildRecipe(name, {dir = "recipes", check = false, staticO
           let rendered;
           try {
             rendered = await renderWithEngine(loaded.sources.get(loaded.manifest.template), model, partialSources, loaded.manifest.template,
-              loaded.manifest.profile === "xml" ? "xml" : "none");
+              loaded.manifest.profile === "xml" ? "xml" : "none", loaded.manifest.profile);
           } catch (error) {
             const match = /^(.+?):(\d+): (.*)$/s.exec(error.message);
             errors.push(match

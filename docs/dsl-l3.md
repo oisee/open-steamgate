@@ -324,10 +324,9 @@ Build a flat stage, an admitted abapGit zip and its deploy manifest in one comma
 npm run dsl:pack -- src/l2demo/fleet.l3.yaml --out .local/fleet.zip
 ```
 
-The existing L2/L3 renderers use the built template engine; run `npm run transpile`
-once in a fresh checkout. When building without optional packs, use the same
-`OSD_WEB_PACKS` selection when packing. The packer verifies each named rule (including disabled
-rules) against a fresh in-memory L2 render and copies the committed files only if
+The L2/L3 renderers use the lean source engine described in
+[DSL L2](dsl-l2.md#render-engine); no full transpile is needed. The packer verifies
+each named rule (including disabled rules) against a fresh in-memory L2 render and copies the committed files only if
 `check` would match. Rebuild stale rules with `dsl-l2.mjs build` first. It compiles
 and renders the set with the existing L3 compiler, then discovers runtime DDIC
 transitively from names in the generated ABAP/XML and source DDIC. There is no
@@ -341,12 +340,13 @@ recorded files. Repacking replaces the previous closure, removing stale outputs.
 `--list` prints generated objects, rules, runtime DDIC, referenced objects and
 explicit includes without creating a stage, zip or manifest.
 
-Like `dsl-l3 build`, packing renders through the transpiled DSL engine
-(`tools/dsl-engine.mjs` boots `output/init.mjs`), so it needs a built tree and
-starts that tree's database the way a build does, including its usual cache under
-`.local/db`. A tree built without a pack the environment names fails here as it
-fails in `build`; `OSD_WEB_PACKS=` (or a rebuild) is the remedy. Packing without
-the runtime is a follow-up for the engine, not for the packer.
+Like `dsl-l3 build`, packing renders through the cached transitive ABAP closure
+in `build/dsl-engine/`, in a separate lean process. It never imports
+`output/init.mjs`, connects a database or seeds `.local/db`. The former optional
+pack/schema dependency is resolved: packing works even when the full tree was
+built without an optional pack the environment selects. `--list` may populate
+the engine's compile cache, while leaving the database and deployment outputs
+untouched.
 
 Domain tables and their types are referenced, rather than shipped. To include the
 public demo tables, add `--ddic src/l2demo --with-ddic`; a `--ddic` folder alone

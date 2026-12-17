@@ -15,6 +15,22 @@ The compiler (`tools/dsl-l2.mjs`, with the interpreter and the case derivation i
 fields and the words of the alert come from the rule. A test greps both files for the demo's
 domain words and fails on a hit.
 
+## Render engine
+
+L2/L3 generation and recipe/region rendering use a lean ABAP engine. It derives
+and transpiles the transitive source dependencies of `ZCL_OSD_TPL`, `ZCL_AJSON`
+and `ZCL_OSD_DSL_PROFILE`, using the configured libraries and
+`@abaplint/runtime`. A full `npm run transpile` and `output/` are unnecessary;
+the source tree, npm toolchain and libraries from `abap_transpile.json` must be
+available. Rendering opens no database and loads no optional packs.
+
+Compiled modules live under `build/dsl-engine/<sha256>/`. The hash covers the
+closure's source inputs and toolchain identity; later processes reuse matching
+modules. Remove `build/dsl-engine/` to clear the cache. Rendering runs in a
+separate lean process because generated ABAP modules share a global runtime;
+it can safely accompany a full server or test host. L1 DPC/MPC generation keeps
+the full database engine.
+
 ## Slice 1: the language
 
 A rule is one YAML file, `<name>.l2.yaml`:

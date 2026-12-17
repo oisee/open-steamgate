@@ -4,7 +4,7 @@
 // to ZCL_OSD_TPL by rendering the same templates through the engine.
 import {expect} from "chai";
 import {spawnSync} from "node:child_process";
-import {cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join, resolve} from "node:path";
 import {PROVIDERS, buildAll, buildRecipe, compileTemplate, format, recipeNames, renderWithEngine} from "../tools/dsl-build.mjs";
@@ -14,15 +14,17 @@ describe("dsl build: recipes as build units", function () {
   const scratch = [];
   after(() => scratch.forEach((dir) => rmSync(dir, {recursive: true, force: true})));
 
-  it("renders the built generation without a source-host build or generation switch", () => {
+  it("renders without a full generation, database or source-host build", () => {
     const dir = mkdtempSync(join(tmpdir(), "dsl-built-render-"));
     scratch.push(dir);
     cpSync("tools", join(dir, "tools"), {recursive: true});
-    for (const folder of ["test", "output", "node_modules"]) symlinkSync(resolve(folder), join(dir, folder));
+    for (const folder of ["src", "node_modules"]) symlinkSync(resolve(folder), join(dir, folder));
+    mkdirSync(join(dir, ".local"));
+    symlinkSync(resolve(".local/lars"), join(dir, ".local/lars"));
     writeFileSync(join(dir, "package.json"), '{"type":"module"}');
     writeFileSync(join(dir, "sample.tpl"), "hello {{name}}");
-    // No source/config is needed to render an already built generation.
-    // The old test/start import attempted a build here before rendering.
+    for (const file of ["abap_transpile.json", "libs.lock.json"]) cpSync(file, join(dir, file));
+    // Source is compiled as a lean closure; there is no output/init.mjs.
     const run = spawnSync(process.execPath, ["--input-type=module", "-e", `
       const {renderWithEngine} = await import('./tools/dsl-build.mjs');
       console.log((await renderWithEngine('hello {{name}}', {name:'fleet'})).text);

@@ -604,8 +604,8 @@ ENDCLASS.
       .map((r) => ({run: r.run_id.trim(), status: r.status.trim()}))[0];
 
     before(async () => {
-      // the renderer and the other suites boot the in-memory system first;
-      // this suite then switches the shared runtime to a file database, as
+      // Boot the full in-memory system explicitly; rendering uses its own
+      // lean process. Then switch the shared runtime to a file database, as
       // test/jobs-e2e.mjs does, and puts it back afterwards
       await import("./start.mjs");
       dir = mkdtempSync(join(tmpdir(), "dsl-l3-db-"));

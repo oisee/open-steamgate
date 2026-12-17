@@ -174,28 +174,10 @@ export function region(source, from) {
   return regionText(found);
 }
 
-let abap;
-async function runtime() {
-  if (!abap) {
-    const {builtEngine} = await import("./dsl-engine.mjs");
-    await builtEngine();
-    await import("../output/zcl_osd_tpl.clas.mjs");
-    await import("../output/zcl_ajson.clas.mjs");
-    abap = globalThis.abap;
-  }
-  return abap;
-}
-
 export async function render(model, template) {
-  const abap = await runtime();
-  const box = (value) => new abap.types.String().set(value);
-  const data = await abap.Classes.ZCL_AJSON.parse({iv_json: box(JSON.stringify(model))});
-  const result = await abap.Classes.ZCL_OSD_TPL.render({iv_template: box(readFileSync(template, "utf8")), ii_data: data});
-  return {
-    text: (await abap.Classes.ZCL_OSD_TPL.to_string({is_result: result})).get(),
-    trace: result.get().trace.array().map((t) => ({
-      line: t.get().line.get(), template_line: t.get().template_line.get(), path: t.get().path.get()})),
-  };
+  const {renderTemplate} = await import("./dsl-engine-client.mjs");
+  const {text, trace} = await renderTemplate({data: model, template: readFileSync(template, "utf8")});
+  return {text, trace: trace.map(({line, template_line, path}) => ({line, template_line, path}))};
 }
 
 function abapFiles(paths) {

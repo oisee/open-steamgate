@@ -20,6 +20,7 @@ import {buildRule, capWarning, checkRule, compileRule, describeCases, evaluate, 
 import {ruleKeys} from "../tools/dsl-l2-range.mjs";
 import {bump, caseDiscriminates, compareValues, conditionOf, defaultValue, shiftDate, staleDiscriminates, structureDiscriminates, thresholdDiscriminates, windowOffsetDiscriminates} from "../tools/dsl-l2-eval.mjs";
 import {modulesOf} from "../tools/osd-transpile.mjs";
+import {fullEngine} from "../tools/dsl-engine.mjs";
 import {ObjectStore} from "../tools/osd-store.mjs";
 import {UnitRun} from "../tools/osd-unit.mjs";
 
@@ -877,6 +878,8 @@ examples:
     return {model, out, output};
   }
   async function runRule(file, className, {fixture = false, ...options} = {}) {
+    // Executing generated ABAP needs the full database; rendering is lean.
+    await fullEngine();
     const {model, out, output} = await loadRule(file, className, options);
     const db = globalThis.abap.context.databaseConnections.DEFAULT;
     const created = [];
