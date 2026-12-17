@@ -3447,6 +3447,19 @@ const STRING_FNS = {
   return {e: "deref", base, text, type: to};
 }
 
+/** one component = value of a table expression's free key, for the
+ * expression itself and for line_exists( ): table_line, a component, or a
+ * component of a substructure, itab[ inner-name = v ] (#1005), whose path is
+ * walked one component at a time */
+/** @param {import("./ir.ts").Type} row @param {any} comp @param {any} value @param {import("@abaplint/core").Nodes.ExpressionNode} te @param {import("./frontend-types.ts").MethodContext} ctx @returns {import("./ir.ts").TableKey} */ function tableKey(row, comp, value, te, ctx) {
+  const cname = upper(comp.concatTokens());
+  if (cname === "TABLE_LINE") return {line: true, value: convert(source(value, ctx, row), row)};
+  let t = row; /** @type {string[]} */ const path = [];
+  for (const part of cname.split("-")) { const f = fieldOf(ctx, t, part, te.concatTokens()); path.push(f.name); t = f.type; }
+  const v = convert(source(value, ctx, t), t);
+  return path.length === 1 ? {name: path[0], value: v} : {name: path.join("-"), path, value: v};
+}
+
 /** tab[ n ] or tab[ component = value ... ]: the addressed row; a missing
  * row raises CX_SY_ITAB_LINE_NOT_FOUND. Keyed expressions use the same
  * component/value subset as line_exists and READ TABLE WITH KEY. */
@@ -3462,12 +3475,7 @@ const STRING_FNS = {
     if (!isExpr(comp, Expressions.ComponentChainSimple) || !isTok(inner[i + 1], "=") || !isExpr(inner[i + 2], Expressions.Source)) {
       throw new Unsupported(`table expression with a key: ${te.concatTokens()}`);
     }
-    const cname = upper(comp.concatTokens());
-    if (cname === "TABLE_LINE") keys.push({line: true, value: convert(source(inner[i + 2], ctx, place.type.row), place.type.row)});
-    else {
-      const f = fieldOf(ctx, place.type.row, cname, te.concatTokens());
-      keys.push({name: f.name, value: convert(source(inner[i + 2], ctx, f.type), f.type)});
-    }
+    keys.push(tableKey(place.type.row, comp, inner[i + 2], te, ctx));
   }
   if (keys.length === 0) throw new Unsupported(`table expression with a key: ${te.concatTokens()}`);
   return {e: "row_key", base: place, keys, type: place.type.row};
@@ -6728,12 +6736,7 @@ const FUNCTIONS = {
     if (!isExpr(comp, Expressions.ComponentChainSimple) || !isTok(inner[i + 1], "=") || !isExpr(inner[i + 2], Expressions.Source)) {
       throw new Unsupported(`table expression key form: ${te.concatTokens()}`);
     }
-    const cname = upper(comp.concatTokens());
-    if (cname === "TABLE_LINE") keys.push({line: true, value: convert(source(inner[i + 2], ctx, table.type.row), table.type.row)});
-    else {
-      const f = fieldOf(ctx, table.type.row, cname, te.concatTokens());
-      keys.push({name: f.name, value: convert(source(inner[i + 2], ctx, f.type), f.type)});
-    }
+    keys.push(tableKey(table.type.row, comp, inner[i + 2], te, ctx));
   }
   if (keys.length === 0) throw new Unsupported(`table expression key form: ${te.concatTokens()}`);
   return {c: "line_exists", table, keys};

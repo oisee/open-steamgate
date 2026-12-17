@@ -12,7 +12,7 @@ export interface Argument { readonly name?: string; readonly dir?: 'importing' |
 export interface ExceptionCase { readonly name: string; readonly code: number }
 export interface Where { readonly name?: string; readonly fx?: Expr; readonly ftype?: Type; readonly op: string; readonly value?: Expr; readonly calc?: Type }
 export interface SortKey { readonly name?: string; readonly line?: boolean; readonly desc?: boolean; readonly type: Type }
-export interface TableKey { readonly name?: string; readonly line?: boolean; readonly value: Expr }
+export interface TableKey { readonly name?: string; readonly path?: readonly string[]; readonly line?: boolean; readonly value: Expr }
 // Loop tokens are opaque identity objects, compared by identity rather than read.
 export type LoopToken = object;
 
