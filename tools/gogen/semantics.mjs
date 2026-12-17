@@ -54,6 +54,13 @@ const EXPECT = {
   ZCL_GOGEN_T_DEREF: "hi/13/hi/eq/ho/5/7x/9y",
   // Unmeasured: ABAP value semantics through ->* (critic round 1 on #1038).
   ZCL_GOGEN_T_DEREFC: "1/1/8/0/9z",
+  // Unmeasured: ABAP keyword documentation, REF constructor operator (#992).
+  ZCL_GOGEN_T_REFCTOR: "b/5/xtop/42/X/v,moved,w/44",
+  ZCL_GOGEN_T_REFCTORP: "z/2",
+  // Unmeasured: a reference to a deleted row dumps (critic on #1040).
+  ZCL_GOGEN_T_REFCTORD: {Go: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row at zcl_gogen_t_refctord.clas.abap:20", JS: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row"},
+  // Unmeasured: an APPEND keeps a reference to an elementary row; Go dumps (known limit, #1040).
+  ZCL_GOGEN_T_REFCTORA: {Go: "ERROR GETWA_NOT_ASSIGNED in reference to a deleted table row at zcl_gogen_t_refctora.clas.abap:15", JS: "42,2"},
   // Unmeasured: ABAP keyword documentation, LOOP ... REFERENCE INTO (#993).
   ZCL_GOGEN_T_LOOPREF: "10,20,2b3c/a1/b102/z103/p10,q20,r90,/7/1010,1021/X/5",
   // Unmeasured: an APPEND keeps a reference to an elementary row; Go dumps (known limit, #1039).
@@ -63,7 +70,7 @@ const EXPECT = {
   // Unmeasured: ABAP keyword documentation, ->* as a statement target (#537).
   ZCL_GOGEN_T_DEREFW: "ab/2/[]/7",
   // Unmeasured: ABAP keyword documentation, a key component of a substructure (#1005).
-  ZCL_GOGEN_T_NESTKEY: "2/3/a/20/X/none",
+  ZCL_GOGEN_T_NESTKEY: "2/3/a/20/X/30/none",
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).

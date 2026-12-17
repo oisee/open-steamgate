@@ -252,6 +252,7 @@
       ]
     },
     "commands": [
+      {"command": "osd.mcp.installVsp", "title": "Install vsp for AI assistants (MCP)", "category": "OSD"},
       {"command": "osd.openJobsPanel", "title": "Open jobs panel", "category": "OSD"},
       {"command": "osd.refreshJobs", "title": "Refresh jobs", "category": "OSD", "icon": "$(refresh)"},
       {"command": "osd.filterJobs", "title": "Filter jobs", "category": "OSD", "icon": "$(filter)"},

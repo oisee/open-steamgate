@@ -28,6 +28,10 @@ CLASS zcl_gogen_t_nestkey IMPLEMENTATION.
     rv = |{ rv }/{ rows[ id = 1 inner-deep-tag = `x` ]-inner-name }|.
     rows[ inner-deep-tag = `y` ]-id = 20.
     rv = |{ rv }/{ rows[ 2 ]-id }/{ xsdbool( line_exists( rows[ inner-name = `q` ] ) ) }{ xsdbool( line_exists( rows[ inner-deep-tag = `z` ] ) ) }|.
+    " a reference to a row found by a nested key (with #992)
+    DATA(r) = REF #( rows[ inner-deep-tag = `z` ] ).
+    r->id = 30.
+    rv = |{ rv }/{ rows[ 3 ]-id }|.
     TRY.
         rv = |{ rv }/{ rows[ inner-name = `q` ]-id }|.
       CATCH cx_sy_itab_line_not_found.
