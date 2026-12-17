@@ -226,7 +226,8 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     case "p": return `abap.TP(${t.len ?? 8}, ${t.dec ?? 0})`;
     case "t": return "abap.TT";
     case "n": return `abap.TN(${t.len})`;
-    case "dref": return "abap.TRef";
+    // a typed reference keeps its target for RTTI (#1009)
+    case "dref": return t.to && t.to.k !== "data" ? `abap.TRefTo(${desc(t.to)})` : "abap.TRef";
     case "ref": return t.name && t.name !== "OBJECT" ? `abap.Named(abap.TObj, ${JSON.stringify(t.name)}, "")` : "abap.TObj";
     case "exc": return "abap.TObj";
     case "struct": case "table": {
@@ -723,7 +724,13 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     `		d, base = rd, rd.As_CL_ABAP_TYPEDESCR()`,
     "		rttiDescs[t] = d",
     "	case 'l':",
-    `		panic(abap.NotCompiled("CL_ABAP_TYPEDESCR=>DESCRIBE_BY_DATA", "a data reference without a known target"))`,
+    // a typed data reference (#1009): a CL_ABAP_REFDESCR over its target
+    `		if t.Row == nil { panic(abap.NotCompiled("CL_ABAP_TYPEDESCR=>DESCRIBE_BY_DATA", "a data reference without a known target")) }`,
+    "		rd := Alloc_CL_ABAP_REFDESCR()",
+    `		d, base = rd, rd.As_CL_ABAP_TYPEDESCR()`,
+    `		base.${f("KIND")}, base.${f("LENGTH")} = "R", 8`,
+    "		rttiDescs[t] = d",
+    `		rd.${f("REFERENCED")} = rttiOf(t.Row)`,
     "	default:",
     "		ed := Alloc_CL_ABAP_ELEMDESCR()",
     "		d, base = ed, ed.As_CL_ABAP_TYPEDESCR()",

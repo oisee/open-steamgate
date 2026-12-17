@@ -75,6 +75,8 @@ const EXPECT = {
   ZCL_GOGEN_T_VALROW: "4/2b/9z/3c/1a",
   // Unmeasured: ABAP keyword documentation, a key component of a substructure (#1005).
   ZCL_GOGEN_T_NESTKEY: "2/3/a/20/X/30/none",
+  // Unmeasured: ABAP keyword documentation, RTTI of typed data references (#1009).
+  ZCL_GOGEN_T_RTTIREF: {Go: "T/RF:l/RD:l/R:F/D", JS: "ERROR NOT_COMPILED in Native_DESCRIBE_BY_DATA: a host function of the Go runtime"},
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
