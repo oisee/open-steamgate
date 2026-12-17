@@ -95,12 +95,19 @@ async function front(env) {
   return {port, child, log: () => log};
 }
 
+// A stop during the boot waits out the database step (tools/osd-boot-guard.mjs),
+// and the supervisor waits for its child. A SIGKILL after 5 s cut that short:
+// the front died, the orphaned child finished its seed and wrote the
+// cross-reference cache (build/xref) into a runtime root the fixture had
+// already removed, and the file's isolation check found the root again.
+// Measured on a CI-shaped container: both with OSD_ADT_ONE_RUNTIME=1 and =0
+// the front was still stopping at 5 s. SIGKILL stays as the last resort only.
 function stop(one) {
   if (one === undefined || one.child.exitCode !== null) return Promise.resolve();
   return new Promise((resolve) => {
     one.child.once("exit", resolve);
     one.child.kill("SIGTERM");
-    setTimeout(() => one.child.kill("SIGKILL"), 5000).unref();
+    setTimeout(() => one.child.kill("SIGKILL"), 45000).unref();
   });
 }
 
