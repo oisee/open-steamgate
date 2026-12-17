@@ -12,7 +12,9 @@ process.env.STG_DB ??= "file";
 // reduced kernel that has no cross-reference, so where-used and the include's
 // main programs were not even routed: vsp's FindReferences and call graphs
 // answered 404 against a release, while CI's ADT lifecycle, which sets this,
-// was green. OSD_ADT_ONE_RUNTIME=0 is the way back.
-process.env.OSD_ADT_ONE_RUNTIME ??= "1";
+// was green. OSD_ADT_ONE_RUNTIME=0 is the way back. Child mode only: inline
+// there is no child, and the switch would claim a generation and a STORE
+// bridge that do not exist.
+if (process.env.STG_SERVE === "child") process.env.OSD_ADT_ONE_RUNTIME ??= "1";
 const {startServer} = await import("./start.mjs");
 startServer();
