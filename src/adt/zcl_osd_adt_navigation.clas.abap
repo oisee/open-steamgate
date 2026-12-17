@@ -196,6 +196,7 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     DATA lv_word TYPE string.
     DATA ls_name TYPE ty_word.
     DATA ls_other TYPE ty_word.
+    FIELD-SYMBOLS <ls_word> TYPE ty_word.
     CLEAR: et_words, et_lines.
     SPLIT iv_source AT cl_abap_char_utilities=>newline INTO TABLE et_lines.
     lt_tokens = zcl_osd_abap_tokens=>scan( iv_source ).
@@ -240,21 +241,21 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     ENDLOOP.
 *   the CLASS x DEFINITION / IMPLEMENTATION and INTERFACE x section each
 *   word is in, up to its ENDCLASS / ENDINTERFACE; DEFERRED and LOAD open none
-    LOOP AT et_words INTO ls_word.
+    LOOP AT et_words ASSIGNING <ls_word>.
       lv_index = sy-tabix.
-      IF ls_word-index = 1.
-        lv_upper = to_upper( ls_word-text ).
+      IF <ls_word>-index = 1.
+        lv_upper = to_upper( <ls_word>-text ).
         IF lv_after = abap_true.
           CLEAR: lv_owner, lv_after.
         ENDIF.
         IF lv_upper = `CLASS` OR lv_upper = `INTERFACE`.
           lv_next = lv_index + 1.
           READ TABLE et_words INTO ls_name INDEX lv_next.
-          lv_opens = boolc( sy-subrc = 0 AND ls_name-stmt = ls_word-stmt ).
+          lv_opens = boolc( sy-subrc = 0 AND ls_name-stmt = <ls_word>-stmt ).
           lv_next = lv_index + 2.
           WHILE lv_opens = abap_true.
             READ TABLE et_words INTO ls_other INDEX lv_next.
-            IF sy-subrc <> 0 OR ls_other-stmt <> ls_word-stmt.
+            IF sy-subrc <> 0 OR ls_other-stmt <> <ls_word>-stmt.
               EXIT.
             ENDIF.
             lv_word = to_upper( ls_other-text ).
@@ -270,8 +271,7 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
           lv_after = abap_true.
         ENDIF.
       ENDIF.
-      ls_word-owner = lv_owner.
-      MODIFY et_words FROM ls_word INDEX lv_index TRANSPORTING owner.
+      <ls_word>-owner = lv_owner.
     ENDLOOP.
   ENDMETHOD.
 
