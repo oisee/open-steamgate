@@ -80,14 +80,20 @@ agent two MCP servers, both pointed at `osd.url`:
 - **OSD (system state)**, `osd mcp` (`docs/osd-mcp.md`). It answers what ADT
   has no route for: whether the system is ready and which build it serves,
   the short dumps, the requests nothing answered, a SELECT, a classrun.
-- **OSD (vsp)**, if vsp is installed (on `PATH`, or its path in
-  `osd.mcp.vsp`), for the ABAP itself: read, write, activate, search.
+- **OSD (vsp)**, for the ABAP itself: read, write, activate, search.
+  [vsp](https://github.com/oisee/vibing-steampunk) is not bundled. When it
+  is missing, or the one on `PATH` is older than the version CI tests
+  against this system, the extension offers to download that version from
+  vsp's GitHub release. It checks the download against a sha256 the
+  extension carries (`vsp-release.json`) and keeps it in its own storage.
+  **osd: Install vsp for AI assistants (MCP)** does the same on demand.
+  A vsp you name in `osd.mcp.vsp` is used as it is.
 
 A start on another port
 changes `osd.url`, and both servers follow it. vsp runs there with a home
 of its own, so a `~/.vsp.json` that names your real systems is not read.
 Turn it off with
-`osd.mcp.enabled`. vsp itself is not bundled; get it from its releases.
+`osd.mcp.enabled`.
 
 **Claude Code** and other clients outside VS Code are told by hand. The user
 is free and any password is accepted. The local system binds to localhost
