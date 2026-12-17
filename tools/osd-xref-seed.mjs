@@ -61,15 +61,26 @@ export const TABLES = ["CROSS", "WBCROSSGT", "WBCROSSGTX", "D010INC"];
 /** the CHAR/NUMC widths of src/osd/ddic/<table>.tabl.xml; test/xref-seed.mjs
  *  holds this against the XML so the two cannot drift apart */
 export const WIDTHS = {
-  CROSS: {TYPE: 1, NAME: 30, INCLUDE: 40},
-  WBCROSSGT: {OTYPE: 2, NAME: 120, INCLUDE: 40},
-  WBCROSSGTX: {OTYPE: 2, NAME: 120, INCLUDE: 40},
+  CROSS: {TYPE: 1, NAME: 30, INCLUDE: 40, PROG: 40},
+  WBCROSSGT: {OTYPE: 2, NAME: 120, INCLUDE: 40, DIRECT: 1, INDIRECT: 1},
+  WBCROSSGTX: {OTYPE: 2, NAME: 120, INCLUDE: 40, DIRECT: 1, INDIRECT: 1},
   D010INC: {MASTER: 40, INCLUDE: 40, OBSOLETE_IN_VERSION: 4},
 };
 
+/** the columns a client reads that the parse has no value for. vsp's call
+ *  graph asks `SELECT INCLUDE, OTYPE, NAME, DIRECT FROM WBCROSSGT` and
+ *  `SELECT INCLUDE, TYPE, NAME, PROG FROM CROSS`, and a table without the
+ *  column refused the query (docs/adt-mcp-matrix.md). Every row the parse
+ *  derives is a name the object itself wrote, so DIRECT is X and INDIRECT
+ *  (a type implied by a named one) is blank; PROG is the program owning a
+ *  PERFORM's form (TYPE U), which no row here is, so it is blank. */
+export const DEFAULTS = {WBCROSSGT: {DIRECT: "X"}, WBCROSSGTX: {DIRECT: "X"}};
+/** the columns of DEFAULTS' kind: written by insertStatements, not by the parse */
+const OPTIONAL = {CROSS: ["PROG"], WBCROSSGT: ["DIRECT", "INDIRECT"], WBCROSSGTX: ["DIRECT", "INDIRECT"]};
+
 // what the cache key carries besides the generation: bump it when what
 // tools/osd-xref.mjs derives changes and the tree does not
-const DERIVATION = "xref-1";
+const DERIVATION = "xref-2";
 // how many generations' rows build/xref keeps, this one included
 const KEEP = 8;
 
@@ -138,8 +149,12 @@ export async function rows(root = process.cwd(), options = {}) {
 /** four arrays of rows carrying the columns of their table, as strings */
 export function wellFormed(tables) {
   if (tables === null || typeof tables !== "object") return false;
+  // a column the parse has no value for (DEFAULTS, and the blank ones beside
+  // it) may be absent from a row; insertStatements fills it
+  const optional = (t, c) => OPTIONAL[t]?.includes(c) === true;
   return TABLES.every((t) => Array.isArray(tables[t]) && tables[t].every((row) =>
-    row !== null && typeof row === "object" && Object.keys(WIDTHS[t]).every((c) => typeof row[c] === "string")));
+    row !== null && typeof row === "object" && Object.keys(WIDTHS[t]).every((c) =>
+      typeof row[c] === "string" || (row[c] === undefined && optional(t, c)))));
 }
 
 /** Which generation the rows belong to. Everything the parse reads, and the
@@ -214,7 +229,7 @@ export function insertStatements(tables, options = {}) {
     const list = (tables[table] ?? []).filter((row) => !refused.has(row));
     for (let i = 0; i < list.length; i += batch) {
       const values = list.slice(i, i + batch)
-        .map((row) => `(${columns.map((c) => quote(row[c], widths[c])).join(", ")})`);
+        .map((row) => `(${columns.map((c) => quote(row[c] ?? DEFAULTS[table]?.[c], widths[c])).join(", ")})`);
       out.push(`INSERT INTO "${table.toLowerCase()}" (${columns.map((c) => `"${c.toLowerCase()}"`).join(", ")}) VALUES ${values.join(", ")};`);
     }
   }
