@@ -18,9 +18,114 @@ CLASS ltcl_navigation DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HAR
     METHODS component FOR TESTING.
     METHODS one_based_column FOR TESTING.
     METHODS keyword_pairs FOR TESTING.
+    METHODS shared_parameter FOR TESTING.
+    METHODS class_only FOR TESTING.
+    METHODS form_locals FOR TESTING.
+    METHODS begin_of FOR TESTING.
+    METHODS bounded_counterpart FOR TESTING.
+    METHODS joined IMPORTING it_lines TYPE string_table RETURNING VALUE(rv_source) TYPE string.
 ENDCLASS.
 
 CLASS ltcl_navigation IMPLEMENTATION.
+
+  METHOD joined.
+    CONCATENATE LINES OF it_lines INTO rv_source SEPARATED BY cl_abap_char_utilities=>newline.
+  ENDMETHOD.
+
+  METHOD shared_parameter.
+    DATA lt_lines TYPE string_table.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    APPEND `CLASS c DEFINITION.` TO lt_lines.
+    APPEND `  PUBLIC SECTION.` TO lt_lines.
+    APPEND `    METHODS a IMPORTING iv_x TYPE i.` TO lt_lines.
+    APPEND `    METHODS b IMPORTING iv_x TYPE i.` TO lt_lines.
+    APPEND `ENDCLASS.` TO lt_lines.
+    APPEND `CLASS c IMPLEMENTATION.` TO lt_lines.
+    APPEND `  METHOD a.` TO lt_lines.
+    APPEND `  ENDMETHOD.` TO lt_lines.
+    APPEND `  METHOD b.` TO lt_lines.
+    APPEND `    WRITE iv_x.` TO lt_lines.
+    APPEND `  ENDMETHOD.` TO lt_lines.
+    APPEND `ENDCLASS.` TO lt_lines.
+*   the parameter of the method around the cursor, not of the first METHODS
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = joined( lt_lines ) iv_name = `IV_X` iv_line = 10 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 4 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 24 ).
+  ENDMETHOD.
+
+  METHOD class_only.
+    DATA lt_lines TYPE string_table.
+    DATA lv_source TYPE string.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    APPEND `CLASS c DEFINITION.` TO lt_lines.
+    APPEND `  PUBLIC SECTION.` TO lt_lines.
+    APPEND `    DATA mv_x TYPE i.` TO lt_lines.
+    APPEND `ENDCLASS.` TO lt_lines.
+    APPEND `CLASS c IMPLEMENTATION.` TO lt_lines.
+    APPEND `  METHOD a.` TO lt_lines.
+    APPEND `    DATA mv_x TYPE i.` TO lt_lines.
+    APPEND `    me->mv_x = mv_x.` TO lt_lines.
+    APPEND `  ENDMETHOD.` TO lt_lines.
+    APPEND `ENDCLASS.` TO lt_lines.
+    lv_source = joined( lt_lines ).
+*   ME->mv_x is the attribute, the bare mv_x the local that shadows it
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = lv_source iv_name = `MV_X` iv_line = 8 iv_class_only = abap_true ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 3 ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = lv_source iv_name = `MV_X` iv_line = 8 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 7 ).
+  ENDMETHOD.
+
+  METHOD form_locals.
+    DATA lt_lines TYPE string_table.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    APPEND `FORM a.` TO lt_lines.
+    APPEND `  DATA lv_x TYPE i.` TO lt_lines.
+    APPEND `ENDFORM.` TO lt_lines.
+    APPEND `FORM b.` TO lt_lines.
+    APPEND `  lv_x = 1.` TO lt_lines.
+    APPEND `ENDFORM.` TO lt_lines.
+*   a local of FORM a is not visible in FORM b: refused, not answered
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = joined( lt_lines ) iv_name = `LV_X` iv_line = 5 ).
+    cl_abap_unit_assert=>assert_false( ls_at-found ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = joined( lt_lines ) iv_name = `B` iv_line = 5 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 4 ).
+  ENDMETHOD.
+
+  METHOD begin_of.
+    DATA lt_lines TYPE string_table.
+    DATA lv_source TYPE string.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    APPEND `TYPES: BEGIN OF ty_s,` TO lt_lines.
+    APPEND `         iv_x TYPE i,` TO lt_lines.
+    APPEND `       END OF ty_s.` TO lt_lines.
+    APPEND `DATA iv_x TYPE i.` TO lt_lines.
+    lv_source = joined( lt_lines ).
+*   a component of the structure is not a declaration of the name
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = lv_source iv_name = `IV_X` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 4 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 5 ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = lv_source iv_name = `TY_S` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 1 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 16 ).
+  ENDMETHOD.
+
+  METHOD bounded_counterpart.
+    DATA lt_lines TYPE string_table.
+    DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    APPEND `METHOD a.` TO lt_lines.
+    APPEND `  IF x = 1.` TO lt_lines.
+    APPEND `ENDMETHOD.` TO lt_lines.
+    APPEND `METHOD b.` TO lt_lines.
+    APPEND `  ENDIF.` TO lt_lines.
+    APPEND `ENDMETHOD.` TO lt_lines.
+    ls_position-line = 2.
+    ls_position-column = 2.
+    ls_position-found = abap_true.
+*   an unterminated IF does not take the ENDIF of the next method
+    ls_at = zcl_osd_adt_navigation=>counterpart( iv_source = joined( lt_lines ) is_position = ls_position ).
+    cl_abap_unit_assert=>assert_false( ls_at-found ).
+  ENDMETHOD.
 
   METHOD keyword_pairs.
     DATA lt_lines TYPE string_table.
@@ -143,9 +248,13 @@ CLASS ltcl_navigation IMPLEMENTATION.
 
   METHOD interface_method.
     DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+*   the exact name: a bare GREET is not METHOD zif_y~greet
     ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `GREET` iv_implementation = abap_true ).
+    cl_abap_unit_assert=>assert_false( ls_at-found ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `ZIF_Y~GREET` iv_implementation = abap_true ).
     cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 18 ).
-    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 15 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 9 ).
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_navigation=>enclosing( iv_source = mv_source iv_line = 20 ) exp = `ZIF_Y~GREET` ).
   ENDMETHOD.
 
   METHOD qualified.
@@ -178,15 +287,18 @@ CLASS ltcl_navigation IMPLEMENTATION.
 
   METHOD nothing_here.
     DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
     DATA ls_target TYPE zcl_osd_adt_navigation=>ty_target.
     ls_position-line = 13.
     ls_position-column = 0.
     ls_position-found = abap_true.
     ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = ls_position ).
     cl_abap_unit_assert=>assert_false( ls_target-found ).
-*   a keyword is not a name
+*   a keyword is flagged, and it is declared nowhere
     ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = at( iv_line = 11 iv_word = `DATA` ) ).
-    cl_abap_unit_assert=>assert_false( ls_target-found ).
+    cl_abap_unit_assert=>assert_true( ls_target-keyword ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `DATA` iv_line = 11 ).
+    cl_abap_unit_assert=>assert_false( ls_at-found ).
   ENDMETHOD.
 
   METHOD component.

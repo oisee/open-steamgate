@@ -21,6 +21,22 @@ const text = /text\/plain/;
 const collections = 28;
 const validation = (path, query) => ({method: 'POST', path, query});
 const demo = '/sap/bc/adt/oo/classes/zcl_zosd_test_demo';
+const buffer = [
+  'CLASS zcl_zosd_test_demo DEFINITION PUBLIC CREATE PUBLIC.',
+  '  PUBLIC SECTION.',
+  '    METHODS a IMPORTING iv_x TYPE i.',
+  '    METHODS b IMPORTING iv_x TYPE i.',
+  '    DATA mv_x TYPE i.',
+  'ENDCLASS.',
+  'CLASS zcl_zosd_test_demo IMPLEMENTATION.',
+  '  METHOD a.',
+  '  ENDMETHOD.',
+  '  METHOD b.',
+  '    lo_obj->run( iv_x ).',
+  '    me->mv_x = iv_x.',
+  '    DATA mv_x TYPE i.',
+  '  ENDMETHOD.',
+  'ENDCLASS.'].join('\n');
 const navigation = (line, column, filter) => ({method: 'POST', path: '/navigation/target',
   query: {uri: `${demo}/source/main#start=${line},${column};end=${line},${column}`, filter},
   headers: {'content-type': 'text/plain', accept: 'application/*'}, body: ''});
@@ -99,6 +115,16 @@ export default [
   {id: 'J6-navigation-keyword', point: 'J6', title: 'Go to definition on METHOD goes to its ENDMETHOD, as on A4H',
     request: navigation(23, 3, 'definition'),
     expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=25,2"`)}},
+  // the editor's own buffer as the body: scopes, not the first name that matches
+  {id: 'J7-navigation-parameter-scope', point: 'J7', title: 'A parameter resolves in its own method, not the first METHODS with that name',
+    request: {...navigation(11, 17, 'definition'), body: buffer},
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=4,24"`)}},
+  {id: 'J8-navigation-variable', point: 'J8', title: 'A name reached through a variable is a NavigationFailure, not a guess',
+    request: {...navigation(11, 12, 'definition'), body: buffer},
+    expect: {status: 400, body: /NavigationFailure/}},
+  {id: 'J9-navigation-me', point: 'J9', title: 'ME->attribute is the attribute, not the local that shadows it',
+    request: {...navigation(12, 8, 'definition'), body: buffer},
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=5,9"`)}},
   {id: 'J5-navigation-nothing', point: 'J5', title: 'Go to definition on a blank line is a NavigationFailure',
     request: navigation(2, 0, 'definition'),
     expect: {status: 400, body: /NavigationFailure/}},

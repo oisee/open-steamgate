@@ -66,6 +66,9 @@
   "J4-navigation-object": "pass",
   "J5-navigation-nothing": "pass",
   "J6-navigation-keyword": "pass",
+  "J7-navigation-parameter-scope": "pass",
+  "J8-navigation-variable": "pass",
+  "J9-navigation-me": "pass",
   "U2-whereused-missing": "pass",
   "G1-core-discovery-form": "pass",
   "G2-discovery-grouped": "pass"

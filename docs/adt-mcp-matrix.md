@@ -53,7 +53,7 @@ same as the oracle's is not compared yet.
 
 ## Measured, 2026-12-16
 
-The system was `osd` from release `vscode-stable-v0.7.3140`, against an A4H
+(The release, before the work of 2026-12-17 below.) The system was `osd` from release `vscode-stable-v0.7.3140`, against an A4H
 2023 container as the oracle. 96 of vsp's 151 tools are READ.
 
 | | tools |
@@ -83,7 +83,7 @@ gap here only because the oracle has it installed.
 ## Measured, 2026-12-17
 
 Gaps closed since the release: 6 of the 19. There was no oracle in this run,
-which was OSD alone on `main`.
+which was OSD alone on the branch of go to definition, on top of `main`.
 
 | gap closed | how |
 |---|---|
@@ -93,8 +93,21 @@ which was OSD alone on `main`.
 
 What go to definition resolves, and what it refuses:
 
-- **Resolved:** an attribute, a constant, a local or inline variable, a parameter, and a method. With `filter=implementation`, a method goes to its `METHOD` line. `X=>name` and `X~name` are looked up in X's source. A global object goes to its first line. An opening keyword (`METHOD`, `IF`, `LOOP`, …) goes to its closing statement, as on A4H.
-- **Refused with a 400 `NavigationFailure`:** a structure component (`ls_row-field`), a name reached through a variable (`lo_obj->name`), and any other keyword. The resolver reads words (`ZCL_OSD_ABAP_TOKENS`), not the grammar, so it answers "no" rather than guess.
+- **Searched by scope, in this order:**
+  1. the block around the cursor (METHOD, FORM, FUNCTION, MODULE);
+  2. the parameters of that method, in its own METHODS statement (for `METHOD intf~m`, in the interface);
+  3. the source outside every block.
+
+  `ME->name` and `<own class>=>name` search only the last of these. `X=>name` and `X~name` are looked up in X's source. A bare name declared nowhere goes to the global object of that name, if there is one.
+- **Keywords.** An opening keyword (`METHOD`, `IF`, `LOOP`, …) goes to its closing statement within its block, as on A4H. A word the scanner calls a keyword (`RESULT`, `NAME`) resolves where it is declared.
+- **Refused with a 400 `NavigationFailure`:**
+  - a structure component (`ls_row-field`);
+  - a name reached through a variable (`lo_obj->name`);
+  - a name inherited from a superclass;
+  - a FORM's USING and CHANGING parameters;
+  - a keyword that opens nothing and is declared nowhere.
+
+  The resolver reads words (`ZCL_OSD_ABAP_TOKENS`), not the grammar. A wrong place answered with a 200 is worse than a refusal, so where the words do not settle it, it refuses.
 
 The pass count is 43 in `test/fixtures/adt-mcp-matrix.expected.json`, where the oracle's classes are kept. A run without an oracle counts 44, because there `DebuggerListen` counts as a pass and not as osd-only.
 
