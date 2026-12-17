@@ -55,6 +55,15 @@ describe("tools/osd-xref-seed: the cross-reference on every host", function () {
     }
   });
 
+  it("writes the columns vsp's call graph selects: WBCROSSGT DIRECT X, CROSS PROG blank", () => {
+    const sql = insertStatements({CROSS: [{TYPE: "F", NAME: "Z_FM", INCLUDE: "ZCL_A"}],
+      WBCROSSGT: [{OTYPE: "TY", NAME: "ZIF_B", INCLUDE: "ZCL_A"}], WBCROSSGTX: [], D010INC: []});
+    const wb = sql.find((s) => s.startsWith('INSERT INTO "wbcrossgt"'));
+    expect(wb).to.match(/\("otype", "name", "include", "direct", "indirect"\)/).and.to.match(/'X', ' '\);$/);
+    const cross = sql.find((s) => s.startsWith('INSERT INTO "cross"'));
+    expect(cross).to.match(/"prog"\)/).and.to.match(/, ' {40}'\);$/);
+  });
+
   it("applying twice leaves the rows of one application", async () => {
     // the two methods of the DatabaseClient that applyRows and this case use,
     // over sql.js, so the case needs no runtime of its own
