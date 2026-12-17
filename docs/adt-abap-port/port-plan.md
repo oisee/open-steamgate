@@ -217,6 +217,15 @@ One-runtime B5/B6 are the other remaining part of this track. Alice's
   default after the items under ["Before the switch is turned on by
   default" in one-runtime-b2.md](one-runtime-b2.md#scope-differences-and-remaining-slices)
   are closed. A 2-3 s ADT pause while the serving child restarts is accepted.
+  **The switch is on by default since 2026-12-17** (`test/run.mjs`, so
+  `osd up`, the extension's launcher and `npm start`; suites that call
+  `startServer()` themselves keep choosing). The reason it could not wait
+  for the kernel's removal: the reduced parent kernel has no
+  cross-reference, so where-used and an include's main programs were not
+  routed on a release at all (`docs/adt-mcp-matrix.md`). The two open
+  items in one-runtime-b2.md are taken as closed by #651 (a failed
+  publication is a state, PUBLICATION_FAILED) and #626 (IPC that survives
+  a lost child). Removing the parent kernel is still to do.
 - **B6:** one work process by default; a pool only by explicit setting.
   There is no shared lock server in this scope; that belongs to E2.
 
