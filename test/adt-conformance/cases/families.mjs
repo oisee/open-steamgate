@@ -35,6 +35,8 @@ const buffer = [
   '    lo_obj->run( iv_x ).',
   '    me->mv_x = iv_x.',
   '    DATA mv_x TYPE i.',
+  '    DATA result TYPE i.',
+  '    result = mv_x.',
   '  ENDMETHOD.',
   'ENDCLASS.'].join('\n');
 const navigation = (line, column, filter) => ({method: 'POST', path: '/navigation/target',
@@ -125,6 +127,9 @@ export default [
   {id: 'J9-navigation-me', point: 'J9', title: 'ME->attribute is the attribute, not the local that shadows it',
     request: {...navigation(12, 8, 'definition'), body: buffer},
     expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=5,9"`)}},
+  {id: 'J10-navigation-keyword-name', point: 'J10', title: 'A local named like a keyword (RESULT) resolves where it is declared',
+    request: {...navigation(15, 4, 'definition'), body: buffer},
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=14,9"`)}},
   {id: 'J5-navigation-nothing', point: 'J5', title: 'Go to definition on a blank line is a NavigationFailure',
     request: navigation(2, 0, 'definition'),
     expect: {status: 400, body: /NavigationFailure/}},

@@ -40,6 +40,8 @@ CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
              qualifier TYPE string,
              arrow     TYPE string,
              keyword   TYPE abap_bool,
+             object    TYPE abap_bool,
+             call      TYPE abap_bool,
              found     TYPE abap_bool,
            END OF ty_target.
     CONSTANTS c_type TYPE string VALUE `application/xml`.
@@ -57,10 +59,20 @@ CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
     CLASS-METHODS declaration IMPORTING iv_source TYPE string iv_name TYPE string iv_line TYPE i DEFAULT 0
       iv_implementation TYPE abap_bool DEFAULT abap_false
       iv_class_only TYPE abap_bool DEFAULT abap_false
+      iv_skip_class TYPE abap_bool DEFAULT abap_false
       RETURNING VALUE(rs_position) TYPE ty_position.
     "! iv_name as a parameter of method iv_method, in its METHODS statement
+    "! (of the class iv_owner, when given)
     CLASS-METHODS parameter IMPORTING iv_source TYPE string iv_method TYPE string iv_name TYPE string
+      iv_owner TYPE string OPTIONAL
       RETURNING VALUE(rs_position) TYPE ty_position.
+    "! the CLASS or INTERFACE section iv_line is in, upper case; initial
+    "! outside every one (a program's own globals)
+    CLASS-METHODS owner IMPORTING iv_source TYPE string iv_line TYPE i
+      RETURNING VALUE(rv_owner) TYPE string.
+    "! whether METHODS iv_method of iv_owner is a REDEFINITION
+    CLASS-METHODS redefined IMPORTING iv_source TYPE string iv_owner TYPE string iv_method TYPE string
+      RETURNING VALUE(rv_yes) TYPE abap_bool.
     "! the name of the METHOD (FORM, FUNCTION, MODULE) block around iv_line,
     "! upper case, intf~m as written; initial outside every block
     CLASS-METHODS enclosing IMPORTING iv_source TYPE string iv_line TYPE i
@@ -82,6 +94,7 @@ CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
              stmt  TYPE i,
              index TYPE i,
              block TYPE i,
+             owner TYPE string,
            END OF ty_word.
     TYPES tt_word TYPE STANDARD TABLE OF ty_word WITH DEFAULT KEY.
     CONSTANTS c_local TYPE string VALUE `LOCAL`.
@@ -110,6 +123,10 @@ CLASS zcl_osd_adt_navigation DEFINITION PUBLIC FINAL CREATE PUBLIC.
     "! intf~m in the interface, a global object, X=>name / X~name in X
     CLASS-METHODS elsewhere IMPORTING is_target TYPE ty_target iv_source TYPE string iv_line TYPE i
       iv_implementation TYPE abap_bool EXPORTING ev_uri TYPE string es_at TYPE ty_position RAISING zcx_osd_adt.
+    CLASS-METHODS owner_of IMPORTING it_words TYPE tt_word iv_line TYPE i RETURNING VALUE(rv_owner) TYPE string.
+    CLASS-METHODS visible IMPORTING is_word TYPE ty_word iv_owner TYPE string RETURNING VALUE(rv_yes) TYPE abap_bool.
+    CLASS-METHODS interface_parameter IMPORTING iv_method TYPE string iv_name TYPE string
+      EXPORTING ev_uri TYPE string es_at TYPE ty_position RAISING zcx_osd_adt.
     CLASS-METHODS answer IMPORTING is_request TYPE zif_osd_adt_route=>ty_request iv_uri TYPE string
       is_position TYPE ty_position RETURNING VALUE(rs_response) TYPE zif_osd_adt_route=>ty_response.
 ENDCLASS.
@@ -163,6 +180,13 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     DATA lv_end TYPE string.
     DATA lv_upper TYPE string.
     DATA lv_close TYPE abap_bool.
+    DATA lv_owner TYPE string.
+    DATA lv_after TYPE abap_bool.
+    DATA lv_opens TYPE abap_bool.
+    DATA lv_next TYPE i.
+    DATA lv_word TYPE string.
+    DATA ls_name TYPE ty_word.
+    DATA ls_other TYPE ty_word.
     CLEAR: et_words, et_lines.
     SPLIT iv_source AT cl_abap_char_utilities=>newline INTO TABLE et_lines.
     lt_tokens = zcl_osd_abap_tokens=>scan( iv_source ).
@@ -185,12 +209,14 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
 *     a block opens at its first word and closes after its END statement
       IF lv_index = 1.
         lv_upper = to_upper( ls_word-text ).
-        IF lv_block = 0 AND block_end( lv_upper ) IS NOT INITIAL.
+        IF lv_block > 0 AND lv_upper = lv_end.
+          lv_close = abap_true.
+        ELSEIF block_end( lv_upper ) IS NOT INITIAL.
+*         a new block; one still open was never closed (an edit under way)
           lv_blocks = lv_blocks + 1.
           lv_block = lv_blocks.
           lv_end = block_end( lv_upper ).
-        ELSEIF lv_block > 0 AND lv_upper = lv_end.
-          lv_close = abap_true.
+          lv_close = abap_false.
         ENDIF.
       ENDIF.
       ls_word-block = lv_block.
@@ -202,6 +228,41 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
           CLEAR: lv_block, lv_end, lv_close.
         ENDIF.
       ENDIF.
+    ENDLOOP.
+*   the CLASS x DEFINITION / IMPLEMENTATION and INTERFACE x section each
+*   word is in, up to its ENDCLASS / ENDINTERFACE; DEFERRED and LOAD open none
+    LOOP AT et_words INTO ls_word.
+      lv_index = sy-tabix.
+      IF ls_word-index = 1.
+        lv_upper = to_upper( ls_word-text ).
+        IF lv_after = abap_true.
+          CLEAR: lv_owner, lv_after.
+        ENDIF.
+        IF lv_upper = `CLASS` OR lv_upper = `INTERFACE`.
+          lv_next = lv_index + 1.
+          READ TABLE et_words INTO ls_name INDEX lv_next.
+          lv_opens = boolc( sy-subrc = 0 AND ls_name-stmt = ls_word-stmt ).
+          lv_next = lv_index + 2.
+          WHILE lv_opens = abap_true.
+            READ TABLE et_words INTO ls_other INDEX lv_next.
+            IF sy-subrc <> 0 OR ls_other-stmt <> ls_word-stmt.
+              EXIT.
+            ENDIF.
+            lv_word = to_upper( ls_other-text ).
+            IF lv_word = `DEFERRED` OR lv_word = `LOAD`.
+              lv_opens = abap_false.
+            ENDIF.
+            lv_next = lv_next + 1.
+          ENDWHILE.
+          IF lv_opens = abap_true.
+            lv_owner = to_upper( ls_name-text ).
+          ENDIF.
+        ELSEIF lv_upper = `ENDCLASS` OR lv_upper = `ENDINTERFACE`.
+          lv_after = abap_true.
+        ENDIF.
+      ENDIF.
+      ls_word-owner = lv_owner.
+      MODIFY et_words FROM ls_word INDEX lv_index TRANSPORTING owner.
     ENDLOOP.
   ENDMETHOD.
 
@@ -266,6 +327,7 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     DATA lv_length TYPE i.
     DATA lv_times TYPE i.
     DATA lv_size TYPE i.
+    DATA lv_leading TYPE abap_bool.
     IF is_position-found = abap_false.
       RETURN.
     ENDIF.
@@ -300,6 +362,7 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
 *     a component of a structure: its type is not what this resolves
       RETURN.
     ENDIF.
+    lv_leading = boolc( lv_from = 0 ).
     rs_target-name = bare( lv_segment ).
     IF lv_from > 0 AND lv_separator = `~`.
       rs_target-qualifier = to_upper( lv_previous ).
@@ -321,6 +384,34 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     ENDIF.
     IF ls_hit-kind = `keyword` AND rs_target-arrow IS INITIAL.
       rs_target-keyword = abap_true.
+    ENDIF.
+*   where a name can only be a type or an object: after TYPE, REF TO,
+*   INTERFACES, INHERITING FROM, NEW, CAST, CATCH, RAISING, or in front of
+*   => or ~ (the cursor on X in X=>name)
+    IF lv_leading = abap_true AND rs_target-qualifier IS INITIAL.
+      IF ls_hit-index > 1.
+        lv_index = lv_at - 1.
+        lv_previous = text_at( it_words = lt_words iv_at = lv_index ).
+        CASE lv_previous.
+          WHEN `TYPE` OR `TO` OR `INTERFACES` OR `FROM` OR `NEW` OR `CAST` OR `CATCH` OR `RAISING`.
+            rs_target-object = abap_true.
+        ENDCASE.
+      ENDIF.
+      IF ls_hit-text CS `~`.
+        rs_target-object = abap_true.
+      ENDIF.
+      READ TABLE lt_lines INTO lv_line INDEX ls_hit-line.
+      lv_from = ls_hit-col + strlen( ls_hit-text ).
+      IF lv_from < strlen( lv_line ).
+        lv_gap = lv_line+lv_from.
+        CONDENSE lv_gap NO-GAPS.
+        IF strlen( lv_gap ) >= 2 AND lv_gap(2) = `=>`.
+          rs_target-object = abap_true.
+        ENDIF.
+        IF lv_line+lv_from(1) = `(`.
+          rs_target-call = abap_true.
+        ENDIF.
+      ENDIF.
     ENDIF.
     IF rs_target-name IS NOT INITIAL.
       rs_target-found = abap_true.
@@ -441,6 +532,79 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD owner_of.
+    DATA ls_word TYPE ty_word.
+    LOOP AT it_words INTO ls_word WHERE line = iv_line.
+      rv_owner = ls_word-owner.
+      RETURN.
+    ENDLOOP.
+    LOOP AT it_words INTO ls_word WHERE line < iv_line.
+      rv_owner = ls_word-owner.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD owner.
+    DATA lt_words TYPE tt_word.
+    DATA lt_lines TYPE string_table.
+    words( EXPORTING iv_source = iv_source IMPORTING et_words = lt_words et_lines = lt_lines ).
+    rv_owner = owner_of( it_words = lt_words iv_line = iv_line ).
+  ENDMETHOD.
+
+  METHOD visible.
+*   a class's own section, or the program around every class
+    rv_yes = boolc( iv_owner IS INITIAL OR is_word-owner IS INITIAL OR is_word-owner = iv_owner ).
+  ENDMETHOD.
+
+  METHOD redefined.
+    DATA lt_words TYPE tt_word.
+    DATA lt_lines TYPE string_table.
+    DATA ls_word TYPE ty_word.
+    DATA lv_head TYPE string.
+    DATA lv_stmt TYPE i.
+    words( EXPORTING iv_source = iv_source IMPORTING et_words = lt_words et_lines = lt_lines ).
+    LOOP AT lt_words INTO ls_word WHERE index = 2.
+      IF ls_word-owner <> to_upper( iv_owner ) OR bare( ls_word-text ) <> to_upper( iv_method ).
+        CONTINUE.
+      ENDIF.
+      lv_head = text_at( it_words = lt_words iv_at = sy-tabix - 1 ).
+      IF lv_head = `METHODS`.
+        lv_stmt = ls_word-stmt.
+        EXIT.
+      ENDIF.
+    ENDLOOP.
+    IF lv_stmt = 0.
+      RETURN.
+    ENDIF.
+    LOOP AT lt_words INTO ls_word WHERE stmt = lv_stmt.
+      IF to_upper( ls_word-text ) = `REDEFINITION`.
+        rv_yes = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD interface_parameter.
+    DATA lv_interface TYPE string.
+    DATA lv_method TYPE string.
+    DATA lv_type TYPE string.
+    DATA lv_uri TYPE string.
+    DATA ls_read TYPE zcl_osd_adt_host=>ty_read.
+    CLEAR: ev_uri, es_at.
+    SPLIT iv_method AT `~` INTO lv_interface lv_method.
+    zcl_osd_adt_host=>require( `SEARCH` ).
+    zcl_osd_adt_host=>require( `READ` ).
+    lv_type = zcl_osd_adt_whereused=>type_of( lv_interface ).
+    lv_uri = source_uri( iv_type = lv_type iv_name = lv_interface ).
+    IF lv_uri NS `/source/main`.
+      RETURN.
+    ENDIF.
+    ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = lv_interface ).
+    es_at = parameter( iv_source = ls_read-source iv_method = lv_method iv_name = iv_name ).
+    IF es_at-found = abap_true.
+      ev_uri = lv_uri.
+    ENDIF.
+  ENDMETHOD.
+
   METHOD parameter.
     DATA lt_words TYPE tt_word.
     DATA lt_lines TYPE string_table.
@@ -463,6 +627,9 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       IF lv_head <> `METHODS` AND lv_head <> `CLASS-METHODS`.
+        CONTINUE.
+      ENDIF.
+      IF iv_owner IS NOT INITIAL AND ls_word-owner <> to_upper( iv_owner ).
         CONTINUE.
       ENDIF.
       lv_index = lv_at - 1.
@@ -504,11 +671,20 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     DATA lv_at TYPE i.
     DATA lv_method TYPE string.
     DATA lv_head TYPE string.
+    DATA lv_owner TYPE string.
     words( EXPORTING iv_source = iv_source IMPORTING et_words = lt_words et_lines = lt_lines ).
     lv_name = to_upper( iv_name ).
+*   several classes in one source (a test include, a program) keep their
+*   own attributes, parameters and methods
+    IF iv_line > 0.
+      lv_owner = owner_of( it_words = lt_words iv_line = iv_line ).
+    ENDIF.
 *   implementation: the METHOD statement of exactly that name
     IF iv_implementation = abap_true.
       LOOP AT lt_words INTO ls_word WHERE index = 2.
+        IF visible( is_word = ls_word iv_owner = lv_owner ) = abap_false.
+          CONTINUE.
+        ENDIF.
         lv_at = sy-tabix - 1.
         lv_head = text_at( it_words = lt_words iv_at = lv_at ).
         IF lv_head = `METHOD` AND to_upper( ls_word-text ) = lv_name.
@@ -541,16 +717,22 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
 *     2: its method's parameters (METHOD intf~m: the handler asks the interface)
       lv_method = enclosing( iv_source = iv_source iv_line = iv_line ).
       IF lv_method IS NOT INITIAL AND lv_method NS `~`.
-        rs_position = parameter( iv_source = iv_source iv_method = lv_method iv_name = lv_name ).
+        rs_position = parameter( iv_source = iv_source iv_method = lv_method iv_name = lv_name iv_owner = lv_owner ).
         IF rs_position-found = abap_true.
           RETURN.
         ENDIF.
       ENDIF.
     ENDIF.
+    IF iv_skip_class = abap_true.
+      RETURN.
+    ENDIF.
 *   3: outside every block, and the name of a FORM (its opening statement
 *   is the first of its block)
     LOOP AT lt_words INTO ls_word.
       lv_at = sy-tabix.
+      IF visible( is_word = ls_word iv_owner = lv_owner ) = abap_false.
+        CONTINUE.
+      ENDIF.
       IF ls_word-block > 0.
         lv_head = text_at( it_words = lt_words iv_at = lv_at - ls_word-index + 1 ).
         IF ls_word-index <> 2 OR lv_head <> `FORM`.
@@ -672,8 +854,6 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
   METHOD elsewhere.
     DATA lv_type TYPE string.
     DATA lv_target_uri TYPE string.
-    DATA lv_method TYPE string.
-    DATA lv_interface TYPE string.
     DATA ls_at TYPE ty_position.
     DATA ls_read TYPE zcl_osd_adt_host=>ty_read.
     DATA lx_error TYPE REF TO zcx_osd_adt.
@@ -681,21 +861,11 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     zcl_osd_adt_host=>require( `SEARCH` ).
     zcl_osd_adt_host=>require( `READ` ).
     IF is_target-qualifier IS INITIAL.
-*     a parameter of METHOD intf~m lives in the interface's METHODS
-      lv_method = enclosing( iv_source = iv_source iv_line = iv_line ).
-      IF lv_method CS `~`.
-        SPLIT lv_method AT `~` INTO lv_interface lv_method.
-        lv_type = zcl_osd_adt_whereused=>type_of( lv_interface ).
-        lv_target_uri = source_uri( iv_type = lv_type iv_name = lv_interface ).
-        IF lv_target_uri CS `/source/main`.
-          ls_read = zcl_osd_adt_host=>read( iv_type = lv_type iv_name = lv_interface ).
-          ls_at = parameter( iv_source = ls_read-source iv_method = lv_method iv_name = is_target-name ).
-          IF ls_at-found = abap_true.
-            ev_uri = lv_target_uri.
-            es_at = ls_at.
-            RETURN.
-          ENDIF.
-        ENDIF.
+*     only where the name stands as a type or an object: a FORM's USING
+*     parameter or an inherited attribute named like a table is not one
+      IF is_target-object = abap_false.
+        lx_error = failure( |{ is_target-name } is not declared here| ).
+        RAISE EXCEPTION lx_error.
       ENDIF.
 *     a global object of that name: its first mention of itself
       lv_type = zcl_osd_adt_whereused=>type_of( is_target-name ).
@@ -743,6 +913,8 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
     DATA lv_own TYPE abap_bool.
     DATA lv_target_uri TYPE string.
     DATA lv_name TYPE string.
+    DATA lv_method TYPE string.
+    DATA lv_owner TYPE string.
     DATA ls_object TYPE zcl_osd_adt_types=>ty_object.
     DATA ls_position TYPE ty_position.
     DATA ls_target TYPE ty_target.
@@ -796,13 +968,46 @@ CLASS zcl_osd_adt_navigation IMPLEMENTATION.
       lx_error = failure( |{ ls_target-name } is reached through a variable, whose type is not resolved here| ).
       RAISE EXCEPTION lx_error.
     ENDIF.
-*   in this source: unqualified, or ME-> / own class=> at class level only
-    IF ls_target-qualifier IS INITIAL OR ls_target-qualifier = `ME` OR lv_own = abap_true.
+*   ME-> / own class=>: at class level only
+    IF ls_target-qualifier = `ME` OR lv_own = abap_true.
       ls_at = declaration( iv_source = lv_source iv_name = ls_target-name iv_line = ls_position-line
-        iv_implementation = lv_implementation iv_class_only = boolc( ls_target-qualifier IS NOT INITIAL ) ).
+        iv_implementation = lv_implementation iv_class_only = abap_true ).
       IF ls_at-found = abap_true.
         rs_response = answer( is_request = is_request iv_uri = lv_path is_position = ls_at ).
         RETURN.
+      ENDIF.
+    ENDIF.
+*   unqualified: the block and its method's own parameters, then -- for
+*   METHOD intf~m -- the interface's, and only then the class
+    IF ls_target-qualifier IS INITIAL.
+      ls_at = declaration( iv_source = lv_source iv_name = ls_target-name iv_line = ls_position-line
+        iv_implementation = lv_implementation iv_skip_class = abap_true ).
+      IF ls_at-found = abap_true.
+        rs_response = answer( is_request = is_request iv_uri = lv_path is_position = ls_at ).
+        RETURN.
+      ENDIF.
+      IF lv_implementation = abap_false.
+        lv_method = enclosing( iv_source = lv_source iv_line = ls_position-line ).
+        IF lv_method CS `~`.
+          interface_parameter( EXPORTING iv_method = lv_method iv_name = ls_target-name
+            IMPORTING ev_uri = lv_target_uri es_at = ls_at ).
+          IF ls_at-found = abap_true.
+            rs_response = answer( is_request = is_request iv_uri = lv_target_uri is_position = ls_at ).
+            RETURN.
+          ENDIF.
+        ENDIF.
+        lv_owner = owner( iv_source = lv_source iv_line = ls_position-line ).
+        IF lv_method NS `~` AND lv_method IS NOT INITIAL AND ls_target-call = abap_false
+            AND redefined( iv_source = lv_source iv_owner = lv_owner iv_method = lv_method ) = abap_true.
+          lx_error = failure( |{ ls_target-name } may be a parameter of the redefined { lv_method }, declared in a superclass| ).
+          RAISE EXCEPTION lx_error.
+        ENDIF.
+        ls_at = declaration( iv_source = lv_source iv_name = ls_target-name iv_line = ls_position-line
+          iv_class_only = abap_true ).
+        IF ls_at-found = abap_true.
+          rs_response = answer( is_request = is_request iv_uri = lv_path is_position = ls_at ).
+          RETURN.
+        ENDIF.
       ENDIF.
     ENDIF.
 *   intf~m with filter=implementation: the METHOD intf~m of this source
