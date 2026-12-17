@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Go to definition over ADT:** `navigation/target` answers (vsp `FindDefinition`). It handles attributes, constants, local variables, parameters and methods, and `X=>name` / `X~name` in another object. With implementation it goes to the `METHOD` line, and an opening keyword (`METHOD`, `IF`, `LOOP`, …) goes to its closing statement. A structure component, or a name reached through a variable, is refused, not guessed. The call-graph tools now get the cross-reference columns they select.
 - **ADT in one runtime by default:** the ADT front runs in the serving child, next to the system's tables, so where-used (vsp `FindReferences`, the call graphs) and an include's main programs answer instead of 404. `OSD_ADT_ONE_RUNTIME=0` is the way back. (`osd serve` and an inline server are unchanged.)
 - **vsp, the right version:** without vsp, or with one older than the version CI tests (v2.62.1), the extension offers to download it from vsp's GitHub release and checks it by sha256; **osd: Install vsp for AI assistants (MCP)** does it on demand. CI's ADT lifecycle now builds the same commit.
 - **OSD (system state)** beside **OSD (vsp)**: VS Code's agent also gets `osd mcp` (status, short dumps, requests nothing answered, a SELECT, a classrun), started from the system's home with the editor's own runtime; no install.

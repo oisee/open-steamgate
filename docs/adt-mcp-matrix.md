@@ -80,6 +80,24 @@ The 19 gaps are 404s, by ADT area:
 The last row is vsp's own server part on the system (`ZADT_VSP`). It is a
 gap here only because the oracle has it installed.
 
+## Measured, 2026-12-17
+
+Gaps closed since the release: 6 of the 19. There was no oracle in this run,
+which was OSD alone on `main`.
+
+| gap closed | how |
+|---|---|
+| `FindReferences`, `GetCallersOf`, `GetCallGraph` | Where-used is served on a release. ADT runs in the serving child by default, so the router has the cross-reference tables (#1052). |
+| `AnalyzeCallGraph`, `GetCalleesOf` | The cross-reference tables have the `DIRECT` and `PROG` columns that vsp selects (#1051). |
+| `FindDefinition` | `POST navigation/target` is served by `ZCL_OSD_ADT_NAVIGATION`. Its answer shape and the column base (from 0) were measured on A4H first. |
+
+What go to definition resolves, and what it refuses:
+
+- **Resolved:** an attribute, a constant, a local or inline variable, a parameter, and a method. With `filter=implementation`, a method goes to its `METHOD` line. `X=>name` and `X~name` are looked up in X's source. A global object goes to its first line. An opening keyword (`METHOD`, `IF`, `LOOP`, …) goes to its closing statement, as on A4H.
+- **Refused with a 400 `NavigationFailure`:** a structure component (`ls_row-field`), a name reached through a variable (`lo_obj->name`), and any other keyword. The resolver reads words (`ZCL_OSD_ABAP_TOKENS`), not the grammar, so it answers "no" rather than guess.
+
+The pass count is 43 in `test/fixtures/adt-mcp-matrix.expected.json`, where the oracle's classes are kept. A run without an oracle counts 44, because there `DebuggerListen` counts as a pass and not as osd-only.
+
 ## Next
 
 - Values for the 26 no-fixture tools: a table, a CDS view, a function group,
