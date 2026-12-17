@@ -1,0 +1,187 @@
+CLASS ltcl_navigation DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARMLESS.
+  PRIVATE SECTION.
+    DATA mv_source TYPE string.
+    METHODS setup.
+    METHODS at IMPORTING iv_line TYPE i iv_word TYPE string
+      RETURNING VALUE(rs_position) TYPE zcl_osd_adt_navigation=>ty_position.
+    METHODS position FOR TESTING.
+    METHODS attribute FOR TESTING.
+    METHODS local_variable FOR TESTING.
+    METHODS parameter FOR TESTING.
+    METHODS method_definition FOR TESTING.
+    METHODS method_implementation FOR TESTING.
+    METHODS interface_method FOR TESTING.
+    METHODS qualified FOR TESTING.
+    METHODS inline FOR TESTING.
+    METHODS chained FOR TESTING.
+    METHODS nothing_here FOR TESTING.
+    METHODS component FOR TESTING.
+    METHODS one_based_column FOR TESTING.
+ENDCLASS.
+
+CLASS ltcl_navigation IMPLEMENTATION.
+
+  METHOD setup.
+    DATA lt_lines TYPE string_table.
+    APPEND `CLASS zcl_x DEFINITION PUBLIC.` TO lt_lines.
+    APPEND `  PUBLIC SECTION.` TO lt_lines.
+    APPEND `    INTERFACES zif_y.` TO lt_lines.
+    APPEND `    METHODS run IMPORTING iv_name TYPE string RETURNING VALUE(rv_text) TYPE string.` TO lt_lines.
+    APPEND `  PRIVATE SECTION.` TO lt_lines.
+    APPEND `    DATA mv_count TYPE i.` TO lt_lines.
+    APPEND `    DATA: mv_a TYPE i, mv_b TYPE i.` TO lt_lines.
+    APPEND `ENDCLASS.` TO lt_lines.
+    APPEND `CLASS zcl_x IMPLEMENTATION.` TO lt_lines.
+    APPEND `  METHOD run.` TO lt_lines.
+    APPEND `    DATA lv_name TYPE string.` TO lt_lines.
+    APPEND `    lv_name = iv_name.` TO lt_lines.
+    APPEND `    mv_count = mv_count + mv_b.` TO lt_lines.
+    APPEND `    rv_text = me->run( lv_name ) && zif_y=>co_text.` TO lt_lines.
+    APPEND `    DATA(lv_inline) = ls_row-field.` TO lt_lines.
+    APPEND `    rv_text = lv_inline.` TO lt_lines.
+    APPEND `  ENDMETHOD.` TO lt_lines.
+    APPEND `  METHOD zif_y~greet.` TO lt_lines.
+    APPEND `    DATA lv_name TYPE string.` TO lt_lines.
+    APPEND `    lv_name = zif_y~co_text.` TO lt_lines.
+    APPEND `  ENDMETHOD.` TO lt_lines.
+    APPEND `ENDCLASS.` TO lt_lines.
+    CONCATENATE LINES OF lt_lines INTO mv_source SEPARATED BY cl_abap_char_utilities=>newline.
+  ENDMETHOD.
+
+  METHOD at.
+    DATA lt_lines TYPE string_table.
+    DATA lv_line TYPE string.
+    SPLIT mv_source AT cl_abap_char_utilities=>newline INTO TABLE lt_lines.
+    READ TABLE lt_lines INTO lv_line INDEX iv_line.
+    FIND iv_word IN lv_line MATCH OFFSET rs_position-column.
+    cl_abap_unit_assert=>assert_subrc( msg = iv_word ).
+    rs_position-line = iv_line.
+    rs_position-found = abap_true.
+  ENDMETHOD.
+
+  METHOD position.
+    DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_position = zcl_osd_adt_navigation=>position( `/sap/bc/adt/oo/classes/zcl_x/source/main#start=12,9;end=12,15` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_position-line exp = 12 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_position-column exp = 9 ).
+    ls_position = zcl_osd_adt_navigation=>position( `/sap/bc/adt/oo/classes/zcl_x/source/main` ).
+    cl_abap_unit_assert=>assert_false( ls_position-found ).
+  ENDMETHOD.
+
+  METHOD attribute.
+    DATA ls_target TYPE zcl_osd_adt_navigation=>ty_target.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = at( iv_line = 13 iv_word = `mv_count` ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-name exp = `MV_COUNT` ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = ls_target-name iv_line = 13 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 6 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 9 ).
+  ENDMETHOD.
+
+  METHOD local_variable.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+*   the method around the line wins over the same name in another method
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `LV_NAME` iv_line = 12 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 11 ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `LV_NAME` iv_line = 20 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 19 ).
+  ENDMETHOD.
+
+  METHOD parameter.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `IV_NAME` iv_line = 12 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 4 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 26 ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `RV_TEXT` iv_line = 14 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 4 ).
+  ENDMETHOD.
+
+  METHOD method_definition.
+    DATA ls_target TYPE zcl_osd_adt_navigation=>ty_target.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = at( iv_line = 14 iv_word = `run` ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-name exp = `RUN` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-qualifier exp = `ME` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-arrow exp = `->` ).
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `RUN` iv_line = 14 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 4 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 12 ).
+  ENDMETHOD.
+
+  METHOD method_implementation.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `RUN` iv_line = 14 iv_implementation = abap_true ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 10 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 9 ).
+  ENDMETHOD.
+
+  METHOD interface_method.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `GREET` iv_implementation = abap_true ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 18 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 15 ).
+  ENDMETHOD.
+
+  METHOD qualified.
+    DATA ls_target TYPE zcl_osd_adt_navigation=>ty_target.
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = at( iv_line = 14 iv_word = `co_text` ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-name exp = `CO_TEXT` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-qualifier exp = `ZIF_Y` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-arrow exp = `=>` ).
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = at( iv_line = 20 iv_word = `co_text` ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-qualifier exp = `ZIF_Y` ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-arrow exp = `~` ).
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = at( iv_line = 20 iv_word = `zif_y` ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-name exp = `ZIF_Y` ).
+    cl_abap_unit_assert=>assert_initial( ls_target-qualifier ).
+  ENDMETHOD.
+
+  METHOD inline.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `LV_INLINE` iv_line = 16 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 15 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 9 ).
+  ENDMETHOD.
+
+  METHOD chained.
+    DATA ls_at TYPE zcl_osd_adt_navigation=>ty_position.
+    ls_at = zcl_osd_adt_navigation=>declaration( iv_source = mv_source iv_name = `MV_B` iv_line = 13 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-line exp = 7 ).
+    cl_abap_unit_assert=>assert_equals( act = ls_at-column exp = 23 ).
+  ENDMETHOD.
+
+  METHOD nothing_here.
+    DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
+    DATA ls_target TYPE zcl_osd_adt_navigation=>ty_target.
+    ls_position-line = 13.
+    ls_position-column = 0.
+    ls_position-found = abap_true.
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = ls_position ).
+    cl_abap_unit_assert=>assert_false( ls_target-found ).
+*   a keyword is not a name
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = at( iv_line = 11 iv_word = `DATA` ) ).
+    cl_abap_unit_assert=>assert_false( ls_target-found ).
+  ENDMETHOD.
+
+  METHOD component.
+    DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
+    DATA ls_target TYPE zcl_osd_adt_navigation=>ty_target.
+    ls_position = at( iv_line = 15 iv_word = `field` ).
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = ls_position ).
+    cl_abap_unit_assert=>assert_false( ls_target-found ).
+    ls_position = at( iv_line = 15 iv_word = `ls_row` ).
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = ls_position ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-name exp = `LS_ROW` ).
+  ENDMETHOD.
+
+  METHOD one_based_column.
+    DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
+    DATA ls_target TYPE zcl_osd_adt_navigation=>ty_target.
+*   one past the end of mv_count read from 0 is still the word read from 1
+    ls_position = at( iv_line = 13 iv_word = `mv_count` ).
+    ls_position-column = ls_position-column + 8.
+    ls_target = zcl_osd_adt_navigation=>target( iv_source = mv_source is_position = ls_position ).
+    cl_abap_unit_assert=>assert_equals( act = ls_target-name exp = `MV_COUNT` ).
+  ENDMETHOD.
+
+ENDCLASS.
