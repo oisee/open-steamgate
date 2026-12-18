@@ -35,15 +35,9 @@ CLASS zcl_osd_adt_codecompletion IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD plain.
-    DATA lv_index TYPE i.
-    DATA lv_char TYPE c LENGTH 1.
-    DO strlen( iv_text ) TIMES.
-      lv_index = sy-index - 1.
-      lv_char = iv_text+lv_index(1).
-      IF lv_char <> '"' AND lv_char <> '\'.
-        rv_text = rv_text && lv_char.
-      ENDIF.
-    ENDDO.
+    rv_text = iv_text.
+    REPLACE ALL OCCURRENCES OF `"` IN rv_text WITH ``.
+    REPLACE ALL OCCURRENCES OF `\` IN rv_text WITH ``.
   ENDMETHOD.
 
   METHOD zif_osd_adt_route~handle.
