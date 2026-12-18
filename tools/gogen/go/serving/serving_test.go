@@ -353,7 +353,6 @@ func TestSecondSignalLeavesAtOnce(t *testing.T) {
 	step := &blocking{release: make(chan struct{}), entered: make(chan struct{}, 1)}
 	srv := httptest.NewServer(h.Wrap(step))
 	defer srv.Close()
-	defer close(step.release)
 	go func() {
 		res, err := http.Get(srv.URL + "/step")
 		if err == nil {
@@ -374,6 +373,18 @@ func TestSecondSignalLeavesAtOnce(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the second signal did not end the process")
+	}
+	// the first signal's drain is still waiting for the step: release it and
+	// wait for its Exit(0), which comes after its last log line, so nothing
+	// writes to t once the test has returned (a data race under -race)
+	close(step.release)
+	select {
+	case code := <-exit:
+		if code != 0 {
+			t.Fatalf("the first signal's drain exits 0, got %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first signal's drain did not finish")
 	}
 }
 
