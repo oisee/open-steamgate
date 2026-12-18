@@ -118,7 +118,7 @@
       "feature": "Code completion"
     },
     "editor.definition": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "Go to definition (navigation/target)"
     },
     "editor.elementinfo": {
