@@ -20,6 +20,28 @@ const text = /text\/plain/;
 // collections table of ZCL_OSD_ADT_DISCOVERY; a new collection moves it.
 const collections = 28;
 const validation = (path, query) => ({method: 'POST', path, query});
+const demo = '/sap/bc/adt/oo/classes/zcl_zosd_test_demo';
+const buffer = [
+  'CLASS zcl_zosd_test_demo DEFINITION PUBLIC CREATE PUBLIC.',
+  '  PUBLIC SECTION.',
+  '    METHODS a IMPORTING iv_x TYPE i.',
+  '    METHODS b IMPORTING iv_x TYPE i.',
+  '    DATA mv_x TYPE i.',
+  'ENDCLASS.',
+  'CLASS zcl_zosd_test_demo IMPLEMENTATION.',
+  '  METHOD a.',
+  '  ENDMETHOD.',
+  '  METHOD b.',
+  '    lo_obj->run( iv_x ).',
+  '    me->mv_x = iv_x.',
+  '    DATA mv_x TYPE i.',
+  '    DATA result TYPE i.',
+  '    result = mv_x.',
+  '  ENDMETHOD.',
+  'ENDCLASS.'].join('\n');
+const navigation = (line, column, filter) => ({method: 'POST', path: '/navigation/target',
+  query: {uri: `${demo}/source/main#start=${line},${column};end=${line},${column}`, filter},
+  headers: {'content-type': 'text/plain', accept: 'application/*'}, body: ''});
 export default [
   {id: 'F1-fugr-document', point: 'F1', title: 'Function group document with its parts linked', request: {path: fugr},
     expect: {status: 200, contentType: /application\/vnd\.sap\.adt\.functions\.groups\.v2\+xml/, namespaces: NS,
@@ -77,6 +99,40 @@ export default [
   {id: 'U2-whereused-missing', point: 'U2', title: 'Where-used of an object that is not there is a 404',
     request: {method: 'POST', path: '/repository/informationsystem/usageReferences', query: {uri: '/sap/bc/adt/oo/classes/zcl_zosd_kit_nobody'}, headers: {'content-type': 'application/*'}, body: ''},
     expect: {status: 404, body: /CLAS ZCL_ZOSD_KIT_NOBODY does not exist/}},
+  // go to definition (ZCL_OSD_ADT_NAVIGATION); the shape and the column
+  // base (from 0) are those A4H answers, measured 2026-12-17. No body: the
+  // handler reads the object's own source, as it does when an editor sends none.
+  {id: 'J1-navigation-attribute', point: 'J1', title: 'Go to definition of an attribute lands on its DATA line',
+    request: navigation(24, 4, 'definition'),
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=17,9"`)}},
+  {id: 'J2-navigation-implementation', point: 'J2', title: 'Go to implementation of a static method lands on its METHOD line',
+    request: navigation(10, 18, 'implementation'),
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=36,9"`)}},
+  {id: 'J3-navigation-qualified', point: 'J3', title: 'Go to definition of intf=>constant opens the interface at its CONSTANTS line',
+    request: navigation(31, 40, 'definition'),
+    expect: {status: 200, body: /adtcore:uri="\/sap\/bc\/adt\/oo\/interfaces\/zif_zosd_test_greeter\/source\/main#start=3,12"/}},
+  {id: 'J4-navigation-object', point: 'J4', title: 'Go to definition of an interface name opens the interface',
+    request: navigation(4, 15, 'definition'),
+    expect: {status: 200, body: /adtcore:uri="\/sap\/bc\/adt\/oo\/interfaces\/zif_zosd_test_greeter\/source\/main#start=1,10"/}},
+  {id: 'J6-navigation-keyword', point: 'J6', title: 'Go to definition on METHOD goes to its ENDMETHOD, as on A4H',
+    request: navigation(23, 3, 'definition'),
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=25,2"`)}},
+  // the editor's own buffer as the body: scopes, not the first name that matches
+  {id: 'J7-navigation-parameter-scope', point: 'J7', title: 'A parameter resolves in its own method, not the first METHODS with that name',
+    request: {...navigation(11, 17, 'definition'), body: buffer},
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=4,24"`)}},
+  {id: 'J8-navigation-variable', point: 'J8', title: 'A name reached through a variable is a NavigationFailure, not a guess',
+    request: {...navigation(11, 12, 'definition'), body: buffer},
+    expect: {status: 400, body: /NavigationFailure/}},
+  {id: 'J9-navigation-me', point: 'J9', title: 'ME->attribute is the attribute, not the local that shadows it',
+    request: {...navigation(12, 8, 'definition'), body: buffer},
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=5,9"`)}},
+  {id: 'J10-navigation-keyword-name', point: 'J10', title: 'A local named like a keyword (RESULT) resolves where it is declared',
+    request: {...navigation(15, 4, 'definition'), body: buffer},
+    expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=14,9"`)}},
+  {id: 'J5-navigation-nothing', point: 'J5', title: 'Go to definition on a blank line is a NavigationFailure',
+    request: navigation(2, 0, 'definition'),
+    expect: {status: 400, body: /NavigationFailure/}},
   {id: 'G1-core-discovery-form', point: 'G1', title: 'Core discovery holds one collection per workspace', request: {path: '/core/discovery'},
     expect: {status: 200, xml: [{xpath: '/app:service/app:workspace', count: collections}, {xpath: '/app:service/app:workspace/app:collection', count: collections}]}},
   {id: 'G2-discovery-grouped', point: 'G2', title: 'Discovery keeps every collection, grouped by workspace', request: {path: '/discovery'},

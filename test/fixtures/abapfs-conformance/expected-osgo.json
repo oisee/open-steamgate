@@ -119,9 +119,8 @@
       "reason": "POST /sap/bc/adt/abapsource/codecompletion/proposal is not served by ABAP here."
     },
     "editor.definition": {
-      "status": "MISSING",
-      "feature": "Go to definition (navigation/target)",
-      "reason": "POST /sap/bc/adt/navigation/target is not served by ABAP here."
+      "status": "PASS",
+      "feature": "Go to definition (navigation/target)"
     },
     "editor.elementinfo": {
       "status": "MISSING",

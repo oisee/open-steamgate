@@ -279,6 +279,10 @@ CLASS zcl_osd_adt_router IMPLEMENTATION.
       add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/repository/informationsystem/usageReferences`
         iv_handler = `ZCL_OSD_ADT_WHEREUSED` CHANGING ct_routes = rt_routes ).
     ENDIF.
+*   go to definition: the words of the posted source, the host's SEARCH
+*   and READ for another object
+    add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/navigation/target`
+      iv_handler = `ZCL_OSD_ADT_NAVIGATION` CHANGING ct_routes = rt_routes ).
 *   everything else is still the Node facade's, until its group moves
 *   A2: editor helpers, transport checks and occurrence markers.
     add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/feeds`
