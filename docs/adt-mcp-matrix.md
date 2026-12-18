@@ -114,9 +114,11 @@ The pass count is 43 in `test/fixtures/adt-mcp-matrix.expected.json`, where the 
 
 ## Measured, 2026-12-18
 
-The pretty printer and its settings now answer: vsp `PrettyPrint` and `GetPrettyPrinterSettings` pass, so 46 tools pass.
+The pretty printer and its settings now answer: vsp `PrettyPrint` and `GetPrettyPrinterSettings` pass. The expected file counts 45 passes; a run without an oracle counts 46, for the `DebuggerListen` reason above.
 
-- `GET /sap/bc/adt/abapsource/prettyprinter/settings` answers A4H's document byte for byte. `PUT` keeps the settings per user (`ZOSD_ADT_PPSET`); a style ADT does not name is a 400.
+- `GET /sap/bc/adt/abapsource/prettyprinter/settings` answers A4H's document byte for byte. `PUT` keeps the settings per ADT logon user (`ZOSD_ADT_PPSET`); a style ADT does not name is a 400.
+- The answer is parsed again and compared with the source: the kind of every statement and its tokens, with case ignored outside literals. If anything else moved, the answer is the case change alone, and if even that differs, the source comes back unchanged. On the 523 sources of this tree the full answer passed every time.
+- Native SQL (`EXEC SQL`, an AMDP body) is left exactly as it is.
 - `POST /sap/bc/adt/abapsource/prettyprinter` formats with the host's `PRETTY` command (`tools/osd-pretty.mjs`). That command uses abaplint's parser and indentation, plus what A4H does on top of them:
   - names keep their case under `keepIdentifier`;
   - continuation lines move with their statement;

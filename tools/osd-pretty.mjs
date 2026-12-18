@@ -32,6 +32,7 @@ const EVENTS = new Set(["StartOfSelection", "EndOfSelection", "AtSelectionScreen
 const EC_COLUMN = 56; // 0-based: the comment's quote is in column 57
 
 const skipped = statement => statement.get() instanceof abaplint.Unknown
+  || statement.get() instanceof abaplint.NativeSQL
   || statement.get() instanceof abaplint.MacroContent
   || statement.get() instanceof abaplint.MacroCall
   || statement.get() instanceof abaplint.Comment
@@ -83,15 +84,43 @@ const spaces = n => " ".repeat(Math.max(0, n));
 
 function shift(line, delta) {
   if (delta > 0) return spaces(delta) + line;
-  if (delta < 0) return line.slice(Math.min(-delta, leading(line)));
+  if (delta < 0) {
+    const moved = line.slice(Math.min(-delta, leading(line)));
+    // a continuation line in column 1 that starts with * is a comment: never
+    // move one there (`lv = 1` / `  * 2.` would lose its multiplication)
+    return moved.startsWith("*") && leading(line) > 0 ? " " + moved : moved;
+  }
   return line;
 }
 
+// what a source says, whatever its layout: the kind of every statement and
+// its tokens, a literal as it is and every other token in upper case
+export function meaning(source) {
+  return parse(source).getStatements().map(statement => statement.get().constructor.name + "\u0001"
+    + statement.getTokens().map(token => token instanceof abaplint.Tokens.StringToken
+      || token instanceof abaplint.Tokens.Comment || token instanceof abaplint.Tokens.StringTemplate
+      || token instanceof abaplint.Tokens.StringTemplateBegin || token instanceof abaplint.Tokens.StringTemplateMiddle
+      || token instanceof abaplint.Tokens.StringTemplateEnd || statement.get() instanceof abaplint.NativeSQL
+      ? token.getStr() : token.getStr().toUpperCase()).join("\u0002")).join("\u0003");
+}
+
+// A formatter must not change what the code says. The answer is parsed again
+// and compared with the source; if anything but layout and case moved, the
+// answer is the case alone, and if even that differs, the source unchanged.
 export function prettyPrint(input, given = {}) {
   const settings = {...DEFAULTS, ...given};
   if (!STYLES.includes(settings.style)) throw new Error(`unknown pretty printer style ${settings.style}`);
-  const source = String(input ?? "").replace(/\r\n/g, "\n");
+  const source = String(input ?? "").replace(/\r\n?/g, "\n");
   if (source === "") return "";
+  const want = meaning(source);
+  for (const attempt of [settings, {...settings, indentation: false}]) {
+    const answer = format(source, attempt);
+    if (meaning(answer.replace(/\r\n/g, "\n")) === want) return answer;
+  }
+  return source.split("\n").join("\r\n");
+}
+
+function format(source, settings) {
   const endsInNewline = source.endsWith("\n");
   const file = parse(source);
   const statements = file.getStatements();
@@ -120,8 +149,9 @@ export function prettyPrint(input, given = {}) {
     // abaplint indents a line by its last statement (Indent.execute); A4H
     // too: `IF x. WRITE y. ENDIF.` stays where IF is
     for (const [row, entry] of firstOnRow) {
-      // A4H leaves a line that starts with a tab where it is
-      if (original[row].startsWith("\t")) continue;
+      // A4H leaves a line that starts with a tab where it is; native SQL
+      // (EXEC SQL, an AMDP body) is the database's text, not ours to move
+      if (original[row].startsWith("\t") || entry.statement.get() instanceof abaplint.NativeSQL) continue;
       const indent = entry.last ?? entry.indent;
       const delta = indent - leading(original[row]);
       lines[row] = spaces(indent) + original[row].trimStart();
@@ -131,7 +161,7 @@ export function prettyPrint(input, given = {}) {
         lines[r] = shift(original[r], delta);
       }
     }
-    alignChains(lines, statements);
+    alignChains(lines, original, statements);
     commentLines(lines, statements);
   }
   pseudoComments(lines, statements);
@@ -146,7 +176,7 @@ export function prettyPrint(input, given = {}) {
 
 // a chained declaration: every element that starts a line sits at the
 // colon's column + 2, two more for each BEGIN OF it is inside
-function alignChains(lines, statements) {
+function alignChains(lines, original, statements) {
   let chain;
   for (const statement of statements) {
     const colon = statement.getColon();
@@ -157,8 +187,9 @@ function alignChains(lines, statements) {
       chain = undefined;
       if (head.getStart().getRow() - 1 !== colonRow) continue;
       if (!DECLARATIONS.has(head.getStr().toUpperCase())) continue;
-      const column = lines[colonRow].indexOf(":", Math.max(0, colon.getStart().getCol() - 1 - 8));
-      if (column < 0) continue;
+      // the colon token's own column, moved as its line moved
+      const column = colon.getStart().getCol() - 1 + leading(lines[colonRow]) - leading(original[colonRow]);
+      if (lines[colonRow][column] !== ":") continue;
       chain = {colon, base: column + 2, depth: 0};
     }
     // the element's own words, after the chained head (DATA:)
@@ -180,12 +211,15 @@ function alignChains(lines, statements) {
 
 // a line that is only a " comment goes where the next statement starts
 function commentLines(lines, statements) {
-  const codeRows = new Set(statements.filter(s => !(s.get() instanceof abaplint.Comment))
-    .map(s => s.getFirstToken().getStart().getRow() - 1));
+  const code = statements.filter(s => !(s.get() instanceof abaplint.Comment));
+  const codeRows = new Set(code.map(s => s.getFirstToken().getStart().getRow() - 1));
+  // a comment line inside a statement that spans lines moves with it, not here
+  const inside = new Set();
+  for (const s of code) for (let r = s.getFirstToken().getStart().getRow(); r < s.getLastToken().getEnd().getRow() - 1; r++) inside.add(r);
   for (let row = lines.length - 1, next = 0; row >= 0; row--) {
     const text = lines[row].trimStart();
     if (codeRows.has(row)) { next = leading(lines[row]); continue; }
-    if (text.startsWith("\"")) lines[row] = spaces(next) + text;
+    if (text.startsWith("\"") && !inside.has(row)) lines[row] = spaces(next) + text;
   }
 }
 

@@ -5,7 +5,7 @@
 "!   PUT  /sap/bc/adt/abapsource/prettyprinter/settings   keep new ones
 "! The formatting is the host's (store command PRETTY, tools/osd-pretty.mjs
 "! over abaplint's parser and indentation); the settings are a row per user
-"! in ZOSD_ADT_PPSET, and without one the A4H defaults: indentation on,
+"! in ZOSD_ADT_PPSET (the ADT session's user), and without one the A4H defaults: indentation on,
 "! keywordUpper, identifiers kept. On a host without PRETTY the POST is
 "! refused as not supported; the settings answer everywhere.
 CLASS zcl_osd_adt_prettyprinter DEFINITION PUBLIC FINAL CREATE PUBLIC.
@@ -22,7 +22,7 @@ CLASS zcl_osd_adt_prettyprinter DEFINITION PUBLIC FINAL CREATE PUBLIC.
     "! the settings document A4H answers, byte for byte
     CLASS-METHODS document IMPORTING is_settings TYPE ty_settings RETURNING VALUE(rv_xml) TYPE string.
     "! the settings a PUT body carries; a style ADT does not name is refused
-    CLASS-METHODS from_xml IMPORTING iv_body TYPE xstring RETURNING VALUE(rs_settings) TYPE ty_settings
+    CLASS-METHODS from_xml IMPORTING iv_body TYPE xstring iv_user TYPE string OPTIONAL RETURNING VALUE(rs_settings) TYPE ty_settings
       RAISING zcx_osd_adt.
     CLASS-METHODS valid_style IMPORTING iv_style TYPE string RETURNING VALUE(rv_ok) TYPE abap_bool.
   PROTECTED SECTION.
@@ -94,7 +94,7 @@ CLASS zcl_osd_adt_prettyprinter IMPLEMENTATION.
     DATA lv_found TYPE abap_bool.
     DATA lv_style TYPE string.
     DATA lx_error TYPE REF TO zcx_osd_adt.
-    rs_settings = settings( |{ sy-uname }| ).
+    rs_settings = settings( iv_user ).
     lt_elements = zcl_osd_adt_request_xml=>parse( iv_body ).
     LOOP AT lt_elements INTO ls_element WHERE local = `PrettyPrinterSettings` AND uri = c_namespace.
       lv_found = abap_true.
@@ -124,11 +124,16 @@ CLASS zcl_osd_adt_prettyprinter IMPLEMENTATION.
     DATA ls_answer TYPE zcl_osd_adt_host=>ty_answer.
     DATA lv_source TYPE string.
     DATA lv_user TYPE string.
-    lv_user = sy-uname.
+*   the ADT session's user (Basic logon), as the other ADT routes key
+*   per user; sy-uname is the runtime's one identity, the same for all
+    lv_user = to_upper( is_request-session-user ).
+    IF lv_user IS INITIAL.
+      lv_user = sy-uname.
+    ENDIF.
     rs_response-status = 200.
     IF is_request-path CS `/settings`.
       IF is_request-method = `PUT`.
-        ls_settings = from_xml( is_request-body ).
+        ls_settings = from_xml( iv_body = is_request-body iv_user = lv_user ).
         ls_row-mandt = sy-mandt.
         ls_row-uname = lv_user.
         ls_row-indentation = ls_settings-indentation.
