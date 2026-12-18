@@ -116,7 +116,7 @@
     "editor.completion": {
       "status": "MISSING",
       "feature": "Code completion",
-      "reason": "POST /sap/bc/adt/abapsource/codecompletion/proposal is not served by ABAP here."
+      "reason": "Completion is the host's COMPLETE command (abaplint scopes over Node); the Go store has none."
     },
     "editor.definition": {
       "status": "PASS",

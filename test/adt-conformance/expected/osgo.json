@@ -73,6 +73,9 @@
   "K1-prettyprinter-settings": "pass",
   "K2-prettyprinter-format": "known-gap: the formatting is the host's PRETTY command (abaplint), which the Go store does not have",
   "K3-prettyprinter-bad-style": "pass",
+  "K4-completion-attribute": "known-gap: completion is the host's COMPLETE command (abaplint scopes), which the Go store does not have",
+  "K5-completion-parameter": "known-gap: completion is the host's COMPLETE command (abaplint scopes), which the Go store does not have",
+  "K6-completion-insertion": "known-gap: completion is the host's COMPLETE command (abaplint scopes), which the Go store does not have",
   "U2-whereused-missing": "pass",
   "G1-core-discovery-form": "pass",
   "G2-discovery-grouped": "pass"

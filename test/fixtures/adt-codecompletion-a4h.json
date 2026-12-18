@@ -1,0 +1,550 @@
+{
+ "oracle": "A4H 2025 developer edition, client 001, 2026-12-18: a $TMP program, POST abapsource/codecompletion/proposal (Content-Type application/*) and /insertion (text/plain); the program was deleted after",
+ "header": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\n",
+ "cases": [
+  {
+   "case": "var",
+   "tail": "lv_c",
+   "line": 11,
+   "column": 4,
+   "proposals": [
+    {
+     "IDENTIFIER": "LV_COUNT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 4
+    }
+   ]
+  },
+  {
+   "case": "var2",
+   "tail": "lv_",
+   "line": 11,
+   "column": 3,
+   "proposals": [
+    {
+     "IDENTIFIER": "LV_COUNT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 3
+    },
+    {
+     "IDENTIFIER": "LV_TEXT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 3
+    }
+   ]
+  },
+  {
+   "case": "kw",
+   "tail": "wri",
+   "line": 11,
+   "column": 3,
+   "proposals": [
+    {
+     "IDENTIFIER": "WRITE",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 3
+    }
+   ]
+  },
+  {
+   "case": "kw_lone",
+   "tail": "lo",
+   "line": 11,
+   "column": 2,
+   "proposals": [
+    {
+     "IDENTIFIER": "LO",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 15,
+     "PREFIXLENGTH": 2
+    },
+    {
+     "IDENTIFIER": "LOAD REPORT",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 2
+    },
+    {
+     "IDENTIFIER": "LOAD-OF-PROGRAM",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 2
+    },
+    {
+     "IDENTIFIER": "LOG-POINT ID",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 2
+    },
+    {
+     "IDENTIFIER": "LOOP",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 2
+    },
+    {
+     "IDENTIFIER": "LOOP AT",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 2
+    },
+    {
+     "IDENTIFIER": "LOOP AT GROUP",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 2
+    },
+    {
+     "IDENTIFIER": "LOOP AT SCREEN",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 2
+    }
+   ]
+  },
+  {
+   "case": "comp",
+   "tail": "ls_s-",
+   "line": 11,
+   "column": 5,
+   "proposals": [
+    {
+     "IDENTIFIER": "CARRID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24
+    },
+    {
+     "IDENTIFIER": "CONNID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24
+    }
+   ]
+  },
+  {
+   "case": "comp_pref",
+   "tail": "ls_s-con",
+   "line": 11,
+   "column": 8,
+   "proposals": [
+    {
+     "IDENTIFIER": "CONNID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24,
+     "PREFIXLENGTH": 3
+    }
+   ]
+  },
+  {
+   "case": "meth",
+   "tail": "lo->",
+   "line": 11,
+   "column": 4,
+   "proposals": [
+    {
+     "IDENTIFIER": "MV_X",
+     "KIND": 1,
+     "ICON": 6,
+     "SUBICON": 2,
+     "ROLE": 10,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2
+    },
+    {
+     "IDENTIFIER": "MAKE",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 81,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 1,
+     "SYNTCNTXT": 2
+    },
+    {
+     "IDENTIFIER": "REST",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 80,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2,
+     "SYNTCNTXT": 2
+    },
+    {
+     "IDENTIFIER": "RUN",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 80,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2,
+     "SYNTCNTXT": 2
+    }
+   ]
+  },
+  {
+   "case": "meth_pref",
+   "tail": "lo->r",
+   "line": 11,
+   "column": 5,
+   "proposals": [
+    {
+     "IDENTIFIER": "REST",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 80,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2,
+     "SYNTCNTXT": 2,
+     "PREFIXLENGTH": 1
+    },
+    {
+     "IDENTIFIER": "RUN",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 80,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2,
+     "SYNTCNTXT": 2,
+     "PREFIXLENGTH": 1
+    }
+   ]
+  },
+  {
+   "case": "static",
+   "tail": "lcl=>",
+   "line": 11,
+   "column": 5,
+   "proposals": [
+    {
+     "IDENTIFIER": "MAKE",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 81,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 1,
+     "SYNTCNTXT": 2
+    }
+   ]
+  },
+  {
+   "case": "type",
+   "tail": "DATA lv_new TYPE str",
+   "line": 11,
+   "column": 20,
+   "proposals": [
+    {
+     "IDENTIFIER": "STRING",
+     "KIND": 2,
+     "ICON": 10,
+     "ROLE": 50,
+     "LOCATION": 2,
+     "PROP1": 14,
+     "PREFIXLENGTH": 3
+    },
+    {
+     "IDENTIFIER": "STRUCTURE FOR",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 3
+    },
+    {
+     "IDENTIFIER": "@end",
+     "GRADE": 2
+    }
+   ],
+   "note": "A4H also offered 51 DDIC types of its own; their names are not kept here"
+  },
+  {
+   "case": "empty",
+   "tail": "",
+   "line": 11,
+   "column": 0,
+   "proposals": []
+  },
+  {
+   "case": "after_kw",
+   "tail": "WRITE lv_",
+   "line": 11,
+   "column": 9,
+   "proposals": [
+    {
+     "IDENTIFIER": "LV_COUNT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 3
+    },
+    {
+     "IDENTIFIER": "LV_TEXT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 3
+    }
+   ]
+  },
+  {
+   "case": "loop",
+   "tail": "LOOP AT lt_s INTO DATA(ls_row). ls_row-",
+   "line": 11,
+   "column": 39,
+   "proposals": [
+    {
+     "IDENTIFIER": "CARRID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24
+    },
+    {
+     "IDENTIFIER": "CONNID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24
+    }
+   ]
+  },
+  {
+   "case": "sy",
+   "tail": "sy-ua",
+   "line": 11,
+   "column": 5,
+   "proposals": []
+  },
+  {
+   "case": "in_string",
+   "tail": "lv_text = 'lv_c",
+   "line": 11,
+   "column": 15,
+   "proposals": []
+  },
+  {
+   "case": "in_comment",
+   "tail": "\" lv_c",
+   "line": 11,
+   "column": 6,
+   "proposals": []
+  },
+  {
+   "case": "upper_var",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nLV_C",
+   "line": 11,
+   "column": 4,
+   "proposals": [
+    {
+     "IDENTIFIER": "LV_COUNT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 4
+    }
+   ]
+  },
+  {
+   "case": "me",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run.\nme->\nENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\n",
+   "line": 9,
+   "column": 4,
+   "proposals": [
+    {
+     "IDENTIFIER": "MV_X",
+     "KIND": 1,
+     "ICON": 6,
+     "SUBICON": 2,
+     "ROLE": 10,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2
+    },
+    {
+     "IDENTIFIER": "MAKE",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 81,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 1,
+     "SYNTCNTXT": 2
+    },
+    {
+     "IDENTIFIER": "REST",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 80,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2,
+     "SYNTCNTXT": 2
+    },
+    {
+     "IDENTIFIER": "RUN",
+     "KIND": 3,
+     "ICON": 11,
+     "SUBICON": 2,
+     "ROLE": 80,
+     "LOCATION": 4,
+     "VISIBILITY": 1,
+     "PROP1": 2,
+     "SYNTCNTXT": 2
+    }
+   ]
+  },
+  {
+   "case": "stmt_mid",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nlv_count = lv_",
+   "line": 11,
+   "column": 14,
+   "proposals": [
+    {
+     "IDENTIFIER": "LV_COUNT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 3
+    },
+    {
+     "IDENTIFIER": "LV_TEXT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 3
+    }
+   ]
+  },
+  {
+   "case": "dot_end",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nWRITE lv_count.\nlv_t",
+   "line": 12,
+   "column": 4,
+   "proposals": [
+    {
+     "IDENTIFIER": "LV_TEXT",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 4
+    }
+   ]
+  },
+  {
+   "case": "kw_upper",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nWRI",
+   "line": 11,
+   "column": 3,
+   "proposals": [
+    {
+     "IDENTIFIER": "WRITE",
+     "KIND": 52,
+     "ICON": 12,
+     "PREFIXLENGTH": 3
+    }
+   ]
+  },
+  {
+   "case": "itab",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nREAD TABLE lt_s INTO ls_s WITH KEY car",
+   "line": 11,
+   "column": 38,
+   "proposals": [
+    {
+     "IDENTIFIER": "CARRID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24,
+     "PREFIXLENGTH": 3
+    }
+   ]
+  },
+  {
+   "case": "fs",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nFIELD-SYMBOLS <fs> TYPE ty_s.\nASSIGN ls_s TO <fs>.\n<fs>-c",
+   "line": 13,
+   "column": 6,
+   "proposals": [
+    {
+     "IDENTIFIER": "CARRID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24,
+     "PREFIXLENGTH": 1
+    },
+    {
+     "IDENTIFIER": "CONNID",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 24,
+     "PREFIXLENGTH": 1
+    }
+   ]
+  },
+  {
+   "case": "inline",
+   "source": "REPORT zosg_cc.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS run IMPORTING iv TYPE i. METHODS rest. CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl. DATA mv_x TYPE i. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD run. ENDMETHOD. METHOD rest. ENDMETHOD. METHOD make. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nDATA(lv_new) = 1.\nlv_n",
+   "line": 12,
+   "column": 4,
+   "proposals": [
+    {
+     "IDENTIFIER": "LV_NEW",
+     "KIND": 1,
+     "ICON": 6,
+     "ROLE": 10,
+     "PREFIXLENGTH": 4
+    }
+   ]
+  }
+ ],
+ "insertions": [
+  {
+   "tail": "lo->r",
+   "patternKey": "RUN",
+   "text": "run( iv =  )."
+  },
+  {
+   "tail": "lo->r",
+   "patternKey": "REST",
+   "text": "rest( )."
+  },
+  {
+   "tail": "lcl=>",
+   "patternKey": "MAKE",
+   "text": "make(\r\n*  RECEIVING\r\n*    ro = \r\n)."
+  },
+  {
+   "tail": "lo",
+   "patternKey": "LOOP AT",
+   "text": "LOOP AT"
+  },
+  {
+   "tail": "wri",
+   "patternKey": "WRITE",
+   "text": "WRITE"
+  },
+  {
+   "tail": "lv_c",
+   "patternKey": "LV_COUNT",
+   "text": "lv_count"
+  }
+ ]
+}

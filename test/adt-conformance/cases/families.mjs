@@ -42,6 +42,10 @@ const buffer = [
 const navigation = (line, column, filter) => ({method: 'POST', path: '/navigation/target',
   query: {uri: `${demo}/source/main#start=${line},${column};end=${line},${column}`, filter},
   headers: {'content-type': 'text/plain', accept: 'application/*'}, body: ''});
+const completion = (kind, line, column, extra = {}) => ({method: 'POST', path: `/abapsource/codecompletion/${kind}`,
+  query: {uri: `${demo}/source/main#start=${line},${column}`, signalCompleteness: 'true', ...extra},
+  headers: {'content-type': kind === 'insertion' ? 'text/plain' : 'application/*', accept: kind === 'insertion' ? 'text/plain' : 'application/*'},
+  body: buffer});
 const pretty = {method: 'POST', path: '/abapsource/prettyprinter',
   headers: {'content-type': 'text/plain', accept: 'text/plain'}};
 export default [
@@ -142,6 +146,15 @@ export default [
     request: {method: 'PUT', path: '/abapsource/prettyprinter/settings', headers: {'content-type': 'application/*'},
       body: '<p:PrettyPrinterSettings xmlns:p="http://www.sap.com/adt/prettyprintersettings" p:style="camel"/>'},
     expect: {status: 400}},
+  {id: 'K4-completion-attribute', point: 'K4', title: 'Completion after me-> lists the attribute, as an asx:abap SCC_COMPLETION row',
+    request: completion('proposal', 12, 10),
+    expect: {status: 200, body: /<SCC_COMPLETION><KIND>1<\/KIND><IDENTIFIER>MV_X<\/IDENTIFIER><ICON>6<\/ICON>/}},
+  {id: 'K5-completion-parameter', point: 'K5', title: 'Completion of a word lists the method\'s own parameter',
+    request: completion('proposal', 12, 18),
+    expect: {status: 200, body: /<IDENTIFIER>IV_X<\/IDENTIFIER>.*<PREFIXLENGTH>3<\/PREFIXLENGTH>/}},
+  {id: 'K6-completion-insertion', point: 'K6', title: 'Inserting a method gives A4H\'s call pattern with the mandatory parameter',
+    request: completion('insertion', 12, 8, {patternKey: 'A'}),
+    expect: {status: 200, body: /^a\( iv_x = {2}\)\.$/}},
   {id: 'J5-navigation-nothing', point: 'J5', title: 'Go to definition on a blank line is a NavigationFailure',
     request: navigation(2, 0, 'definition'),
     expect: {status: 400, body: /NavigationFailure/}},
