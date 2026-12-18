@@ -112,6 +112,25 @@ What go to definition resolves, and what it refuses:
 
 The pass count is 43 in `test/fixtures/adt-mcp-matrix.expected.json`, where the oracle's classes are kept. A run without an oracle counts 44, because there `DebuggerListen` counts as a pass and not as osd-only.
 
+## Measured, 2026-12-18
+
+The pretty printer and its settings now answer: vsp `PrettyPrint` and `GetPrettyPrinterSettings` pass. The expected file counts 45 passes; a run without an oracle counts 46, for the `DebuggerListen` reason above.
+
+- `GET /sap/bc/adt/abapsource/prettyprinter/settings` answers A4H's document byte for byte. `PUT` keeps the settings per ADT logon user (`ZOSD_ADT_PPSET`); a style ADT does not name is a 400.
+- The answer is parsed again and compared with the source: the kind of every statement and its tokens, with case ignored outside literals. If anything else moved, the answer is the case change alone, and if even that differs, the source comes back unchanged. On the 523 sources of this tree the full answer passed every time.
+- Native SQL (`EXEC SQL`, an AMDP body) is left exactly as it is, trailing blanks included, and the guard compares it as text.
+- A fallback is not silent: the response carries `X-OSD-Pretty: fallback: case` or `fallback: none`.
+- `POST /sap/bc/adt/abapsource/prettyprinter` formats with the host's `PRETTY` command (`tools/osd-pretty.mjs`). That command uses abaplint's parser and indentation, plus what A4H does on top of them:
+  - names keep their case under `keepIdentifier`;
+  - continuation lines move with their statement;
+  - `DATA:` / `TYPES:` chains align at the colon;
+  - a `"` comment line goes to the next statement's indentation;
+  - `"#EC` sits in column 57;
+  - an event gets a blank line above it;
+  - lines end in CRLF.
+- On the 25 sources measured on A4H (`test/fixtures/adt-prettyprinter-a4h.json`) the answer is byte-equal 24 times. The exception is a macro body (`DEFINE`): A4H indents it and fixes its case, and here it is left alone.
+- On osgo the settings answer, but the formatting is refused as not supported, because the Go store has no `PRETTY`.
+
 ## Next
 
 - Values for the 26 no-fixture tools: a table, a CDS view, a function group,

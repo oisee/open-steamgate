@@ -126,7 +126,7 @@
       "feature": "Hover (completion elementinfo)"
     },
     "editor.prettyprinter": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "Format (pretty printer)"
     },
     "editor.typehierarchy": {

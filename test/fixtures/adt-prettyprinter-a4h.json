@@ -1,0 +1,132 @@
+{
+ "oracle": "A4H 2023, POST /sap/bc/adt/abapsource/prettyprinter, settings indentation=true style=keywordUpper keepIdentifier=true, measured 2026-12-18",
+ "note": "inputs are ours; out is what the system answered (CRLF). Standard table and exception class names were replaced by names of the same length.",
+ "settingsReply": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapformatter:PrettyPrinterSettings abapformatter:indentation=\"true\" abapformatter:style=\"keywordUpper\" abapformatter:keepIdentifier=\"true\" xmlns:abapformatter=\"http://www.sap.com/adt/prettyprintersettings\"/>",
+ "cases": [
+  {
+   "case": "report",
+   "in": "report z.\nwrite 'x'.",
+   "out": "REPORT z.\r\nWRITE 'x'."
+  },
+  {
+   "case": "class",
+   "in": "CLASS lcl DEFINITION.\npublic section.\nmethods run importing iv_x type i returning value(rv) type string.\nendclass.\nclass lcl implementation.\nmethod run.\ndata lv type i.\nif iv_x > 0.\nlv = iv_x.\nelseif iv_x < 0.\nlv = 0 - iv_x.\nelse.\nclear lv.\nendif.\nloop at lt into data(ls).\ncase ls.\nwhen 1.\nwrite 'a'.\nwhen others.\nendcase.\nendloop.\nrv = |{ lv }|.\nendmethod.\nendclass.",
+   "out": "CLASS lcl DEFINITION.\r\n  PUBLIC SECTION.\r\n    METHODS run IMPORTING iv_x TYPE i RETURNING VALUE(rv) TYPE string.\r\nENDCLASS.\r\nCLASS lcl IMPLEMENTATION.\r\n  METHOD run.\r\n    DATA lv TYPE i.\r\n    IF iv_x > 0.\r\n      lv = iv_x.\r\n    ELSEIF iv_x < 0.\r\n      lv = 0 - iv_x.\r\n    ELSE.\r\n      CLEAR lv.\r\n    ENDIF.\r\n    LOOP AT lt INTO DATA(ls).\r\n      CASE ls.\r\n        WHEN 1.\r\n          WRITE 'a'.\r\n        WHEN OTHERS.\r\n      ENDCASE.\r\n    ENDLOOP.\r\n    rv = |{ lv }|.\r\n  ENDMETHOD.\r\nENDCLASS."
+  },
+  {
+   "case": "comments",
+   "in": "* full line comment\nREPORT z.  \" end comment\n  \"quoted line comment\nDATA: a TYPE i,\n      b TYPE string.\nWRITE: / 'Hello World', a.\nSELECT * FROM ztab INTO TABLE @DATA(lt) WHERE mandt = '000'.\n",
+   "out": "* full line comment\r\nREPORT z.  \" end comment\r\n\"quoted line comment\r\nDATA: a TYPE i,\r\n      b TYPE string.\r\nWRITE: / 'Hello World', a.\r\nSELECT * FROM ztab INTO TABLE @DATA(lt) WHERE mandt = '000'.\r\n"
+  },
+  {
+   "case": "chain",
+   "in": "data: begin of ls,\na type i,\nb type c length 10,\nend of ls.\ntry.\ncall method zcl_x=>run exporting iv = 1.\ncatch zcx_err into data(lx).\nmessage lx type 'E'.\nendtry.\ndo 3 times.\nwhile sy-index < 2.\nendwhile.\nenddo.\nform f using p type i.\nperform g.\nendform.",
+   "out": "DATA: BEGIN OF ls,\r\n        a TYPE i,\r\n        b TYPE c LENGTH 10,\r\n      END OF ls.\r\nTRY.\r\n    CALL METHOD zcl_x=>run EXPORTING iv = 1.\r\n  CATCH zcx_err INTO DATA(lx).\r\n    MESSAGE lx TYPE 'E'.\r\nENDTRY.\r\nDO 3 TIMES.\r\n  WHILE sy-index < 2.\r\n  ENDWHILE.\r\nENDDO.\r\nFORM f USING p TYPE i.\r\n  PERFORM g.\r\nENDFORM."
+  },
+  {
+   "case": "mixedcase",
+   "in": "Report Z.\nData Lv_Name Type String.\nLv_Name = `Text With CASE`.\nWrite Lv_Name.\nCALL FUNCTION 'Z_FM' EXPORTING i_x = 1 EXCEPTIONS others = 2.",
+   "out": "REPORT z.\r\nDATA Lv_Name TYPE String.\r\nLv_Name = `Text With CASE`.\r\nWRITE Lv_Name.\r\nCALL FUNCTION 'Z_FM' EXPORTING i_x = 1 EXCEPTIONS OTHERS = 2."
+  },
+  {
+   "case": "broken",
+   "in": "report z.\nif x = 1.\nwrite 'x'.\n",
+   "out": "REPORT z.\r\nIF x = 1.\r\n  WRITE 'x'.\r\n"
+  },
+  {
+   "case": "tabs_trailing",
+   "in": "report z.\n\twrite 'x'.   \n\n\n  write 'y'.",
+   "out": "REPORT z.\r\n\tWRITE 'x'.\r\n\r\n\r\nWRITE 'y'."
+  },
+  {
+   "case": "continuation",
+   "in": "report z.\ndata(lv) = cond string( when 1 = 1\nthen `a`\nelse `b` ).\nlv = zcl_x=>run(\niv_a = 1\niv_b = 2 ).\nSELECT a, b\nFROM t\nINTO TABLE @DATA(lt).",
+   "out": "REPORT z.\r\nDATA(lv) = COND string( WHEN 1 = 1\r\nTHEN `a`\r\nELSE `b` ).\r\nlv = zcl_x=>run(\r\niv_a = 1\r\niv_b = 2 ).\r\nSELECT a, b\r\nFROM t\r\nINTO TABLE @DATA(lt)."
+  },
+  {
+   "case": "cont_indented",
+   "in": "report z.\nif 1 = 1.\ndata(lv) = cond string( when 1 = 1\n        then `a`\n   else `b` ).\nendif.",
+   "out": "REPORT z.\r\nIF 1 = 1.\r\n  DATA(lv) = COND string( WHEN 1 = 1\r\n          THEN `a`\r\n     ELSE `b` ).\r\nENDIF."
+  },
+  {
+   "case": "comment_in_block",
+   "in": "form f.\n\" comment inside\n* star inside\nif 1 = 1.\n      \" deep comment\nwrite 'x'.\n\nendif.\nendform.",
+   "out": "FORM f.\r\n  \" comment inside\r\n* star inside\r\n  IF 1 = 1.\r\n    \" deep comment\r\n    WRITE 'x'.\r\n\r\n  ENDIF.\r\nENDFORM."
+  },
+  {
+   "case": "two_on_line",
+   "in": "report z.\nif 1 = 1. write 'x'. endif.\nwrite 'y'.",
+   "out": "REPORT z.\r\nIF 1 = 1. WRITE 'x'. ENDIF.\r\nWRITE 'y'."
+  },
+  {
+   "case": "identifiers",
+   "in": "report z.\ndata result type i.\ndata name type string.\nresult = lines( lt ).\nfield-symbols <fs> type any.\nassign lt[ 1 ] to <fs>.\nlo->method( )->run( name = name ).\nwrite 'if then else'.\ncall method lo->run.\nmessage e001(zz) with name.",
+   "out": "REPORT z.\r\nDATA result TYPE i.\r\nDATA name TYPE string.\r\nresult = lines( lt ).\r\nFIELD-SYMBOLS <fs> TYPE any.\r\nASSIGN lt[ 1 ] TO <fs>.\r\nlo->method( )->run( name = name ).\r\nWRITE 'if then else'.\r\nCALL METHOD lo->run.\r\nMESSAGE e001(zz) WITH name."
+  },
+  {
+   "case": "pragma",
+   "in": "report z.\ndata lv type i ##NEEDED.\nselect single * from ztab into @data(ls). \"#EC CI_NOWHERE\nselect * from ztab into @data(lw).\nendselect.",
+   "out": "REPORT z.\r\nDATA lv TYPE i ##NEEDED.\r\nSELECT SINGLE * FROM ztab INTO @DATA(ls).               \"#EC CI_NOWHERE\r\nSELECT * FROM ztab INTO @DATA(lw).\r\nENDSELECT."
+  },
+  {
+   "case": "intf",
+   "in": "interface lif.\nmethods run.\nconstants c type i value 1.\nendinterface.\nclass lcl definition final create public.\npublic section.\ninterfaces lif.\nprotected section.\nprivate section.\ndata mv type i.\nendclass.",
+   "out": "INTERFACE lif.\r\n  METHODS run.\r\n  CONSTANTS c TYPE i VALUE 1.\r\nENDINTERFACE.\r\nCLASS lcl DEFINITION FINAL CREATE PUBLIC.\r\n  PUBLIC SECTION.\r\n    INTERFACES lif.\r\n  PROTECTED SECTION.\r\n  PRIVATE SECTION.\r\n    DATA mv TYPE i.\r\nENDCLASS."
+  },
+  {
+   "case": "function",
+   "in": "function z_fm.\n*\"----\n*\" local interface\n*\"----\ndata lv type i.\nendfunction.",
+   "out": "FUNCTION z_fm.\r\n*\"----\r\n*\" local interface\r\n*\"----\r\n  DATA lv TYPE i.\r\nENDFUNCTION."
+  },
+  {
+   "case": "module",
+   "in": "module status_0100 output.\nset pf-status 'S'.\nendmodule.",
+   "out": "MODULE status_0100 OUTPUT.\r\n  SET PF-STATUS 'S'.\r\nENDMODULE."
+  },
+  {
+   "case": "at",
+   "in": "loop at lt into ls.\nat first.\nwrite 'f'.\nendat.\nat new a.\nendat.\nendloop.\nprovide fields a from lt between 1 and 2.\nendprovide.",
+   "out": "LOOP AT lt INTO ls.\r\n  AT FIRST.\r\n    WRITE 'f'.\r\n  ENDAT.\r\n  AT NEW a.\r\n  ENDAT.\r\nENDLOOP.\r\nPROVIDE fields a FROM lt BETWEEN 1 AND 2.\r\nENDPROVIDE."
+  },
+  {
+   "case": "define",
+   "in": "define m.\nwrite &1.\nend-of-definition.\nm 'x'.",
+   "out": "DEFINE m.\r\n  WRITE &1.\r\nEND-OF-DEFINITION.\r\nm 'x'."
+  },
+  {
+   "case": "write_chain",
+   "in": "write: / 'a',\n/ 'b',\n'c'.\nclear: a,\nb.",
+   "out": "WRITE: / 'a',\r\n/ 'b',\r\n'c'.\r\nCLEAR: a,\r\nb."
+  },
+  {
+   "case": "nested_begin",
+   "in": "types: begin of ty,\na type i,\nbegin of inner,\nb type i,\nend of inner,\nend of ty.",
+   "out": "TYPES: BEGIN OF ty,\r\n         a TYPE i,\r\n         BEGIN OF inner,\r\n           b TYPE i,\r\n         END OF inner,\r\n       END OF ty."
+  },
+  {
+   "case": "select_loop",
+   "in": "select * from ztab into ls.\nwrite ls-mandt.\nendselect.\nwhile 1 = 2.\ncontinue.\nendwhile.",
+   "out": "SELECT * FROM ztab INTO ls.\r\n  WRITE ls-mandt.\r\nENDSELECT.\r\nWHILE 1 = 2.\r\n  CONTINUE.\r\nENDWHILE."
+  },
+  {
+   "case": "start_of",
+   "in": "report z.\nstart-of-selection.\nwrite 'x'.\nend-of-selection.\nwrite 'y'.\nat selection-screen.\nwrite 'z'.\ninitialization.\nparameters p type i.",
+   "out": "REPORT z.\r\n\r\nSTART-OF-SELECTION.\r\n  WRITE 'x'.\r\n\r\nEND-OF-SELECTION.\r\n  WRITE 'y'.\r\n\r\nAT SELECTION-SCREEN.\r\n  WRITE 'z'.\r\n\r\nINITIALIZATION.\r\n  PARAMETERS p TYPE i."
+  },
+  {
+   "case": "case_type",
+   "in": "case type of lo.\nwhen type zcl_x into data(lx).\nwhen others.\nendcase.",
+   "out": "CASE TYPE OF lo.\r\n  WHEN TYPE zcl_x INTO DATA(lx).\r\n  WHEN OTHERS.\r\nENDCASE."
+  },
+  {
+   "case": "unknown_word",
+   "in": "report z.\nfoo bar baz.\nwrite 'x'.",
+   "out": "REPORT z.\r\nfoo bar baz.\r\nWRITE 'x'."
+  },
+  {
+   "case": "literal_case",
+   "in": "report z.\nwrite 'Hello'.\nwrite `back Tick`.\nwrite |templ { name } Text|.\ndata(x) = 'abc'.",
+   "out": "REPORT z.\r\nWRITE 'Hello'.\r\nWRITE `back Tick`.\r\nWRITE |templ { name } Text|.\r\nDATA(x) = 'abc'."
+  }
+ ]
+}
