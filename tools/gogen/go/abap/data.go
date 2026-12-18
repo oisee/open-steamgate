@@ -73,6 +73,19 @@ type Data struct {
 	Valid func() bool // retained table-row reference; false after its row is deleted
 }
 
+// TRefTo is the descriptor of REF TO target: kind 'l' like TRef, with the
+// target as Row, so RTTI can describe it (#1009). One per target, so the
+// descriptor of the same reference type is the same pointer.
+func TRefTo(target *Type) *Type {
+	if t, ok := refTypes.Load(target); ok {
+		return t.(*Type)
+	}
+	t, _ := refTypes.LoadOrStore(target, &Type{Kind: 'l', Row: target})
+	return t.(*Type)
+}
+
+var refTypes sync.Map
+
 // RowRef keeps the row's address, including when its table grows or shifts.
 // A deleted row becomes an explicit dump on dereference.
 func RowRef[T any](table *[]*T, row *T, typ *Type) Data {
