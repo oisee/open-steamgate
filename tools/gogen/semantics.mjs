@@ -79,6 +79,8 @@ const EXPECT = {
   ZCL_GOGEN_T_NM_ADD: "5/4",
   // int8 conversions: #538 measured by abapiti (SAP ABAP Platform 7.58), #1007 / #1008 unmeasured.
   ZCL_GOGEN_T_I8MIX: "42/8000000000/-17/7/7/7.00/3/5/9/4",
+  // Unmeasured: ABAP keyword documentation, RTTI of typed data references (#1009).
+  ZCL_GOGEN_T_RTTIREF: {Go: "T/RF:l/RD:l/R:F/D", JS: "ERROR NOT_COMPILED in Native_DESCRIBE_BY_DATA: a host function of the Go runtime"},
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
