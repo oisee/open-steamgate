@@ -1014,3 +1014,48 @@ ENDCLASS.
     assert.match(js, /ZCL_CTOR_DEFAULT=>CONSTRUCTOR: CREATE OBJECT by name of a class whose constructor has parameters/);
   } finally { rmSync(sourceDir, {recursive: true, force: true}); }
 });
+
+// #539, critic round 1 on #1054: a static method X=>M beside a class X_M that
+// is only referred to (a stub type in Go) must not take the stub's name.
+test("a static method X=>M and a stub type X_M get distinct Go names", () => {
+  const sourceDir = mkdtempSync(join(tmpdir(), "gogen-name-clash-"));
+  try {
+    writeFileSync(join(sourceDir, "zcl_t539.clas.abap"), `
+CLASS zcl_t539 DEFINITION PUBLIC FINAL CREATE PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS add IMPORTING a TYPE i RETURNING VALUE(rv) TYPE i.
+ENDCLASS.
+CLASS zcl_t539 IMPLEMENTATION.
+  METHOD add.
+    rv = a + 1.
+  ENDMETHOD.
+ENDCLASS.
+`);
+    writeFileSync(join(sourceDir, "zcl_t539_add.clas.abap"), `
+CLASS zcl_t539_add DEFINITION PUBLIC FINAL CREATE PUBLIC.
+  PUBLIC SECTION.
+    METHODS m.
+ENDCLASS.
+CLASS zcl_t539_add IMPLEMENTATION.
+  METHOD m.
+  ENDMETHOD.
+ENDCLASS.
+`);
+    writeFileSync(join(sourceDir, "zcl_t539_use.clas.abap"), `
+CLASS zcl_t539_use DEFINITION PUBLIC FINAL CREATE PUBLIC.
+  PUBLIC SECTION.
+    CLASS-METHODS run RETURNING VALUE(rv) TYPE i.
+    CLASS-DATA held TYPE REF TO zcl_t539_add.
+ENDCLASS.
+CLASS zcl_t539_use IMPLEMENTATION.
+  METHOD run.
+    rv = zcl_t539=>add( 1 ).
+  ENDMETHOD.
+ENDCLASS.
+`);
+    const go = emitGo(compileProgram({folders: [sourceDir], objects: ["ZCL_T539_USE", "ZCL_T539"]}));
+    assert.match(go, /\ntype ZCL_T539_ADD struct\{\}/);
+    assert.match(go, /\nfunc ZCL_T539_ADD__M\(/);
+    assert.doesNotMatch(go, /\nfunc ZCL_T539_ADD\(/);
+  } finally { rmSync(sourceDir, {recursive: true, force: true}); }
+});

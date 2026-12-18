@@ -2,7 +2,7 @@
 import {dynamicResultMoves, dynamicAdapters} from "./emit-dynamic-call.mjs";
 import {env} from "./host-io.ts";
 import {append} from "./append.ts";
-import {typeName, funcName} from "./go-symbols.mjs";
+import {typeName, funcName, setClassTypes} from "./go-symbols.mjs";
 export {typeName, funcName} from "./go-symbols.mjs";
 import {localConstant, localConstantDeclarations} from "./emit-local-constants.ts";
 import {constructorFactories} from "./emit-constructors.ts";
@@ -226,7 +226,8 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     case "p": return `abap.TP(${t.len ?? 8}, ${t.dec ?? 0})`;
     case "t": return "abap.TT";
     case "n": return `abap.TN(${t.len})`;
-    case "dref": return "abap.TRef";
+    // a typed reference keeps its target for RTTI (#1009)
+    case "dref": return t.to && t.to.k !== "data" ? `abap.TRefTo(${desc(t.to)})` : "abap.TRef";
     case "ref": return t.name && t.name !== "OBJECT" ? `abap.Named(abap.TObj, ${JSON.stringify(t.name)}, "")` : "abap.TObj";
     case "exc": return "abap.TObj";
     case "struct": case "table": {
@@ -375,6 +376,10 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
   NAMED = new Map();
   STRUCTDEFS = Array.isArray(program) ? structs : program.structs;
   DYNAMIC_DISPATCH = Array.isArray(program) ? [] : program.dynamicDispatch ?? []; CLASSES = new Map((Array.isArray(program) ? classes : program.classes).map((c) => [c.name, c]));
+  // a static method X=>M beside a type X_M (#539): their Go names must differ.
+  // Every type the file declares counts -- a class, a stub of a class referred
+  // to but not compiled, an interface, a structure (critic round 1 on #1054)
+  setClassTypes([...CLASSES.keys(), ...referencedClasses({...program, classes: [...CLASSES.values()]}), ...(Array.isArray(program) ? [] : [...(program.interfaceMethods?.keys() ?? []), ...[...(program.structs?.values() ?? [])].map((st) => st.go)])]);
   POLY = new Set();
   for (const cls of CLASSES.values()) if (cls.super) POLY.add(cls.super);
   const moves = /** @type {import("./emit-go-types.ts").AnalyzeTableMoves} */ (analyzeTableMoves); movePair = layers?.analysis ? (layers.analysis.moves ??= moves(program, stable, goType)) : moves(program, stable, goType);
@@ -723,7 +728,13 @@ const PLACES = new Set(["var", "attr", "static", "field", "fs", "row", "row_key"
     `		d, base = rd, rd.As_CL_ABAP_TYPEDESCR()`,
     "		rttiDescs[t] = d",
     "	case 'l':",
-    `		panic(abap.NotCompiled("CL_ABAP_TYPEDESCR=>DESCRIBE_BY_DATA", "a data reference without a known target"))`,
+    // a typed data reference (#1009): a CL_ABAP_REFDESCR over its target
+    `		if t.Row == nil { panic(abap.NotCompiled("CL_ABAP_TYPEDESCR=>DESCRIBE_BY_DATA", "a data reference without a known target")) }`,
+    "		rd := Alloc_CL_ABAP_REFDESCR()",
+    `		d, base = rd, rd.As_CL_ABAP_TYPEDESCR()`,
+    `		base.${f("KIND")}, base.${f("LENGTH")} = "R", 8`,
+    "		rttiDescs[t] = d",
+    `		rd.${f("REFERENCED")} = rttiOf(t.Row)`,
     "	default:",
     "		ed := Alloc_CL_ABAP_ELEMDESCR()",
     "		d, base = ed, ed.As_CL_ABAP_TYPEDESCR()",

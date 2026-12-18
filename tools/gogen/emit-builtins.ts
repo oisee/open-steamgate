@@ -21,8 +21,9 @@ export function emitBuiltinGo(e: Builtin, args: readonly string[], FN_F: Readonl
     if (packed) return `${packed}(${args[0]})`;
   }
   switch (e.name) {
-    case "NMAX": return k === "i" ? `abap.MaxI(${args.join(", ")})` : `abap.MaxF(${args.join(", ")})`;
-    case "NMIN": return k === "i" ? `abap.MinI(${args.join(", ")})` : `abap.MinF(${args.join(", ")})`;
+    // int8 (#1008): Go's own min / max over int64
+    case "NMAX": return k === "i" ? `abap.MaxI(${args.join(", ")})` : k === "int8" ? `max(${args.join(", ")})` : `abap.MaxF(${args.join(", ")})`;
+    case "NMIN": return k === "i" ? `abap.MinI(${args.join(", ")})` : k === "int8" ? `min(${args.join(", ")})` : `abap.MinF(${args.join(", ")})`;
     case "ABS": return k === "i" ? `abap.AbsI(${args[0]})` : `math.Abs(${args[0]})`;
     case "SIGN": return k === "i" ? `abap.SignI(${args[0]})` : `abap.SignF(${args[0]})`;
     case "FLOOR": return k === "i" ? args[0] : `math.Floor(${args[0]})`;
@@ -45,8 +46,9 @@ export function emitBuiltinJs(e: Builtin, args: readonly string[], FN: ReadonlyM
     if (packed) return `${packed}(${args[0]})`;
   }
   switch (e.name) {
-    case "NMAX": return `Math.max(${args.join(", ")})`;
-    case "NMIN": return `Math.min(${args.join(", ")})`;
+    // int8 is a BigInt, which Math.max refuses (#1008)
+    case "NMAX": return e.type.k === "int8" ? `[${args.join(", ")}].reduce((a, b) => (b > a ? b : a))` : `Math.max(${args.join(", ")})`;
+    case "NMIN": return e.type.k === "int8" ? `[${args.join(", ")}].reduce((a, b) => (b < a ? b : a))` : `Math.min(${args.join(", ")})`;
     case "ABS": return k === "i" ? `abap.AbsI(${args[0]})` : `Math.abs(${args[0]})`;
     case "SIGN": return `abap.SignF(${args[0]})`;
     case "FLOOR": return k === "i" ? args[0] : `Math.floor(${args[0]})`;

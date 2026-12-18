@@ -17,11 +17,14 @@ import {textLiteral} from "./frontend-literals.ts";
   if (!hasArith(node)) return arith(node, ctx, undefined, hint);
   if (outer?.k === "d") {
     const parts = items(node);
+    // an operand may also be a constructor expression, CONV d( '20240101' ) + offset (#1006)
+    /** @param {import("./frontend-types.ts").ExpressionItem} it */
+    const operand = (it) => (it.ctor ? constructor(it.ctor, ctx) : it.node ? sourceOperand(it.node, ctx) : null);
     // @ts-expect-error -- abapiti form pending
-    if (parts.length === 3 && ["+", "-"].includes(parts[1].op) && parts[0].node && parts[2].node) {
-      const date = sourceOperand(parts[0].node, ctx);
-      const days = sourceOperand(parts[2].node, ctx);
-      if (date.type.k === "d" && days.type.k === "i") return {e: "date_add", date, days, subtract: parts[1].op === "-", type: outer};
+    if (parts.length === 3 && ["+", "-"].includes(parts[1].op)) {
+      const date = operand(parts[0]);
+      const days = operand(parts[2]);
+      if (date && days && date.type.k === "d" && days.type.k === "i") return {e: "date_add", date, days, subtract: parts[1].op === "-", type: outer};
     }
   }
   const bits = hasBitOp(node);

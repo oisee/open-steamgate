@@ -1039,7 +1039,8 @@ function expr(e, ctx) {
       if (e.op === "**") return `abap.PowF(${expr(e.l, ctx)}, ${expr(e.r, ctx)})`;
       return `(${expr(e.l, ctx)} ${e.op} ${expr(e.r, ctx)})`;
     case "conv": return conv(e, ctx);
-    case "date_add": return `abap.DateAdd(${expr(e.date, ctx)}, ${e.subtract ? "-" : ""}${expr(e.days, ctx)})`;
+    // the days in parentheses: day - -1 would otherwise be --1 (critic on #1059)
+    case "date_add": return `abap.DateAdd(${expr(e.date, ctx)}, ${e.subtract ? `-(${expr(e.days, ctx)})` : expr(e.days, ctx)})`;
     case "sorted_move": {
       const names = e.keys.map((k) => ident(k));
       const cmp = names.map((k) => `if (x.${k} !== y.${k}) return x.${k} < y.${k} ? -1 : 1;`).join(" ");

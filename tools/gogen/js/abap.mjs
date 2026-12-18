@@ -1118,14 +1118,18 @@ export function MoveData(dst, src) {
     case "I":
       if (sk === "I") return dst.set(v);
       if (sk === "F") return dst.set(F2I(v));
+      if (sk === "8") return dst.set(I8ToI(v)); // int8 into a generic i (#1007)
       if (sk === "C" || sk === "g") return dst.set(ParseI(v));
       break;
     case "F":
       if (sk === "I" || sk === "F") return dst.set(v);
+      if (sk === "8") return dst.set(Number(v));
       if (sk === "C" || sk === "g") return dst.set(ParseF(v));
       break;
     case "8":
       if (sk === "8") return dst.set(v);
+      if (sk === "I") return dst.set(BigInt(v)); // an i or f into a generic int8 (critic on #1056)
+      if (sk === "F") return dst.set(F2I8(v));
       break;
     case "g":
       if (sk === "g" || sk === "C") return dst.set(v);

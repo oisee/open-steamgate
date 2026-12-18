@@ -494,7 +494,9 @@ export {columnRegistry, whereColumns} from "./frontend-column.mjs";
 // NATIVE below) carry the deserialize path ZCL_OSD_STATUS=>REFRESH takes
 // parity-wave2: CL_ABAP_ZIP (LCL_STREAM: the zip's bytes and its CRC-32),
 // the SEGW RepoSet zip
-const LOCAL_CLASSES = new Set(["CL_EXPRESS_ICF_SHIM", "/UI2/CL_JSON", "CL_SXML_STRING_READER", "CL_ABAP_ZIP", "CL_ABAP_UNIT_ASSERT", "ZCL_AJSON"]);
+// #990: CL_ABAP_CONV_CODEPAGE (LCL_IN / LCL_OUT over CL_ABAP_CONV_IN_CE /
+// OUT_CE), what create_in / create_out hand out
+const LOCAL_CLASSES = new Set(["CL_EXPRESS_ICF_SHIM", "/UI2/CL_JSON", "CL_SXML_STRING_READER", "CL_ABAP_ZIP", "CL_ABAP_UNIT_ASSERT", "ZCL_AJSON", "CL_ABAP_CONV_CODEPAGE"]);
 // a class's definition: a global class of the registry, or a local class of
 // LOCAL_CLASSES by its compiled name (OWNER:LOCAL)
 // Track local definitions only for persisted lowerings. Ordinary sessions
