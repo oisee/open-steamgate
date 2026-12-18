@@ -41,7 +41,7 @@ export async function segwRegistrationsOf(store) {
 // TOKENS was one more until 2026-09-25: the editor colours in ABAP now
 // (ZCL_OSD_ABAP_TOKENS, a word list), the same on every host, so the one
 // command that needed a parse per display is gone (host-tools review S1/C2)
-export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH"];
+export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH", "PRETTY"];
 
 /** What this host can do, as the screen asks it (CAPABILITIES, EV_NOTE):
  *  the editor draws a button only for a command named here. Node holds the
@@ -231,6 +231,14 @@ export class StoreDestination {
         }
         case "PARSE": {
           return {EV_JSON: JSON.stringify(await PARSE_KINDS[parseInput.kind](store, parseInput))};
+        }
+        case "PRETTY": {
+          // the ADT pretty printer (zcl_osd_adt_prettyprinter): IV_SOURCE in,
+          // EV_SOURCE out, the user's settings as IV_JSON
+          const {prettyPrint} = await import("./osd-pretty.mjs");
+          let settings = {};
+          try { settings = JSON.parse(givenText(signature, "IV_JSON") || "{}"); } catch { return refusal("invalid PRETTY settings", "NOT_SUPPORTED"); }
+          return {EV_SOURCE: prettyPrint(givenText(signature, "IV_SOURCE"), settings)};
         }
         case "CHECKRUN": {
           const {checkRunReport} = await import("./adt-checkrun.mjs");

@@ -42,6 +42,8 @@ const buffer = [
 const navigation = (line, column, filter) => ({method: 'POST', path: '/navigation/target',
   query: {uri: `${demo}/source/main#start=${line},${column};end=${line},${column}`, filter},
   headers: {'content-type': 'text/plain', accept: 'application/*'}, body: ''});
+const pretty = {method: 'POST', path: '/abapsource/prettyprinter',
+  headers: {'content-type': 'text/plain', accept: 'text/plain'}};
 export default [
   {id: 'F1-fugr-document', point: 'F1', title: 'Function group document with its parts linked', request: {path: fugr},
     expect: {status: 200, contentType: /application\/vnd\.sap\.adt\.functions\.groups\.v2\+xml/, namespaces: NS,
@@ -130,6 +132,16 @@ export default [
   {id: 'J10-navigation-keyword-name', point: 'J10', title: 'A local named like a keyword (RESULT) resolves where it is declared',
     request: {...navigation(15, 4, 'definition'), body: buffer},
     expect: {status: 200, body: new RegExp(`adtcore:uri="${demo}/source/main#start=14,9"`)}},
+  {id: 'K1-prettyprinter-settings', point: 'K1', title: 'Pretty printer settings as A4H answers them (defaults: indentation, keywordUpper, identifiers kept)',
+    request: {path: '/abapsource/prettyprinter/settings', headers: {accept: 'application/*'}},
+    expect: {status: 200, body: /^<\?xml version="1\.0" encoding="utf-8"\?><abapformatter:PrettyPrinterSettings abapformatter:indentation="true" abapformatter:style="keywordUpper" abapformatter:keepIdentifier="true" xmlns:abapformatter="http:\/\/www\.sap\.com\/adt\/prettyprintersettings"\/>$/}},
+  {id: 'K2-prettyprinter-format', point: 'K2', title: 'Pretty print: keywords upper, names kept, blocks indented, CRLF as A4H',
+    request: {...pretty, body: 'report z.\nif Lv_X = 1.\nwrite Lv_X.\nendif.'},
+    expect: {status: 200, body: /^REPORT z\.\r\nIF Lv_X = 1\.\r\n  WRITE Lv_X\.\r\nENDIF\.$/}},
+  {id: 'K3-prettyprinter-bad-style', point: 'K3', title: 'Settings with a style ADT does not name are refused',
+    request: {method: 'PUT', path: '/abapsource/prettyprinter/settings', headers: {'content-type': 'application/*'},
+      body: '<p:PrettyPrinterSettings xmlns:p="http://www.sap.com/adt/prettyprintersettings" p:style="camel"/>'},
+    expect: {status: 400}},
   {id: 'J5-navigation-nothing', point: 'J5', title: 'Go to definition on a blank line is a NavigationFailure',
     request: navigation(2, 0, 'definition'),
     expect: {status: 400, body: /NavigationFailure/}},

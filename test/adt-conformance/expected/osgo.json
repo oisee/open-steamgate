@@ -70,6 +70,9 @@
   "J8-navigation-variable": "pass",
   "J9-navigation-me": "pass",
   "J10-navigation-keyword-name": "pass",
+  "K1-prettyprinter-settings": "pass",
+  "K2-prettyprinter-format": "known-gap: the formatting is the host's PRETTY command (abaplint), which the Go store does not have",
+  "K3-prettyprinter-bad-style": "pass",
   "U2-whereused-missing": "pass",
   "G1-core-discovery-form": "pass",
   "G2-discovery-grouped": "pass"

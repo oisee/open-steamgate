@@ -130,7 +130,7 @@
     "editor.prettyprinter": {
       "status": "MISSING",
       "feature": "Format (pretty printer)",
-      "reason": "POST /sap/bc/adt/abapsource/prettyprinter is not served by ABAP here."
+      "reason": "The formatting is the host's PRETTY command (abaplint over Node); the Go store has none."
     },
     "editor.typehierarchy": {
       "status": "MISSING",
