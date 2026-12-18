@@ -85,14 +85,40 @@ export function context(source, line, column) {
   return {lines, line, column, text, prefix, path, selector, before, start: text.length - chain.length - prefix.length};
 }
 
+// a cursor inside '...', `...` or the text of a |template| is in a
+// literal; inside a template's { } it is in code again
 function inLiteralOrComment(text) {
   let quote;
+  const templates = [];
   for (const ch of text) {
-    if (quote !== undefined) { if (ch === quote) quote = undefined; continue; }
+    if (quote !== undefined) {
+      if (quote === "|" && ch === "{") { templates.push("|"); quote = undefined; continue; }
+      if (ch === quote) quote = undefined;
+      continue;
+    }
+    if (ch === "}" && templates.length > 0) { quote = templates.pop(); continue; }
     if (ch === "\"") return true;
     if (ch === "'" || ch === "`" || ch === "|") quote = ch;
   }
   return quote !== undefined;
+}
+
+// a keyword fits where a statement starts: nothing but blanks and comments
+// since the last period outside a literal (a colon or a comma continues a
+// chain, which is the same statement)
+function statementStart(ctx) {
+  const text = ctx.lines.slice(0, ctx.line - 1).concat([ctx.text.slice(0, ctx.start)]).join("\n");
+  let last = "";
+  let quote;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote !== undefined) { if (ch === quote || (quote === "\"" && ch === "\n")) quote = undefined; continue; }
+    if (ch === "*" && (i === 0 || text[i - 1] === "\n")) { quote = "\n"; continue; }
+    if (ch === "\"") { quote = "\""; continue; }
+    if (ch === "'" || ch === "`" || ch === "|") { quote = ch; continue; }
+    if (!/\s/.test(ch)) last = ch;
+  }
+  return last === "" || last === ".";
 }
 
 // --- the source abaplint is asked about -------------------------------------
@@ -127,12 +153,18 @@ function probes(source, ctx, filename) {
   return {blanked: lines, statement: current, statements, start};
 }
 
-const OPENS = {Loop: "ENDLOOP.", If: "ENDIF.", Do: "ENDDO.", While: "ENDWHILE.", Case: "ENDCASE.", Try: "ENDTRY.",
-  Method: "ENDMETHOD.", Form: "ENDFORM.", ClassImplementation: "ENDCLASS.", ClassDefinition: "ENDCLASS.",
-  Interface: "ENDINTERFACE.", FunctionModule: "ENDFUNCTION.", Module: "ENDMODULE.", At: "ENDAT.", SelectLoop: "ENDSELECT.",
-  With: "ENDWITH.", Provide: "ENDPROVIDE."};
+// abaplint's statement names for a block's first and last statement
+const OPENS = {Loop: "ENDLOOP.", LoopAtScreen: "ENDLOOP.", LoopExtract: "ENDLOOP.", If: "ENDIF.", Do: "ENDDO.",
+  While: "ENDWHILE.", Case: "ENDCASE.", CaseType: "ENDCASE.", Try: "ENDTRY.", MethodImplementation: "ENDMETHOD.",
+  Form: "ENDFORM.", ClassImplementation: "ENDCLASS.", ClassDefinition: "ENDCLASS.", Interface: "ENDINTERFACE.",
+  FunctionModule: "ENDFUNCTION.", Module: "ENDMODULE.", At: "ENDAT.", AtFirst: "ENDAT.", AtLast: "ENDAT.",
+  SelectLoop: "ENDSELECT.", With: "ENDWITH.", WithLoop: "ENDWITH.", Provide: "ENDPROVIDE.",
+  CatchSystemExceptions: "ENDCATCH.", TestSeam: "END-TEST-SEAM.", TestInjection: "END-TEST-INJECTION.",
+  OnChange: "ENDON.", Define: "END-OF-DEFINITION.", Enhancement: "ENDENHANCEMENT.",
+  EnhancementSection: "END-ENHANCEMENT-SECTION."};
 const CLOSES = new Set(["EndLoop", "EndIf", "EndDo", "EndWhile", "EndCase", "EndTry", "EndMethod", "EndForm", "EndClass",
-  "EndInterface", "EndFunction", "EndModule", "EndAt", "EndSelect", "EndWith", "EndProvide"]);
+  "EndInterface", "EndFunction", "EndModule", "EndAt", "EndSelect", "EndWith", "EndProvide", "EndCatch", "EndTestSeam",
+  "EndTestInjection", "EndOn", "EndOfDefinition", "EndEnhancement", "EndEnhancementSection"]);
 
 function closed(lines, statements, row) {
   const kept = lines.slice(0, row);
@@ -159,14 +191,18 @@ function parseFile(file) {
 function scopeAt(withFile, filename, ctx, source) {
   const {blanked, statements, start} = probes(source, ctx, filename);
   const at = start ?? new abaplint.Position(ctx.line, ctx.start + 1);
-  const attempt = (text) => withFile(text, (registry, object) => {
+  // which text has a structure is decided on a parse of the file alone, so
+  // the shared registry is swapped once per completion, not twice
+  const blank = blanked.join("\n");
+  const text = parseFile(new abaplint.MemoryFile(filename, blank)).getStructure() !== undefined
+    ? blank : closed(blanked, statements, at.getRow());
+  return withFile(text, (registry, object) => {
     const file = object?.getABAPFileByName(filename);
     if (file === undefined || file.getStructure() === undefined) return undefined;
     const result = new abaplint.SyntaxLogic(registry, object).run();
     const node = result.spaghetti.lookupPosition(at, filename);
     return node === undefined ? undefined : {node, registry};
   });
-  return attempt(blanked.join("\n")) ?? attempt(closed(blanked, statements, at.getRow()));
 }
 
 // --- what is visible ----------------------------------------------------------
@@ -255,8 +291,11 @@ function attributesOf(definition, registry, seen = new Set()) {
 function membersOf(definition, registry, node, staticOnly, inherited = false, seen = new Set()) {
   if (definition === undefined || seen.has(definition.getName())) return [];
   seen.add(definition.getName());
-  const inside = enclosingClass(node)?.toUpperCase() === definition.getName().toUpperCase();
-  const visible = (v) => inside || v === abaplint.Visibility.Public;
+  // private inside the class itself; protected also in a subclass
+  const here = enclosingClass(node)?.toUpperCase();
+  const inside = here === definition.getName().toUpperCase();
+  const below = here !== undefined && ancestors(findClassLike(node, registry, here), node, registry).has(definition.getName().toUpperCase());
+  const visible = (v) => inside || v === abaplint.Visibility.Public || (below && v === abaplint.Visibility.Protected);
   const visibility = (v) => ({[abaplint.Visibility.Public]: 1, [abaplint.Visibility.Protected]: 2, [abaplint.Visibility.Private]: 3}[v] ?? 1);
   const rows = [];
   const attributes = definition.getAttributes();
@@ -274,6 +313,17 @@ function membersOf(definition, registry, node, staticOnly, inherited = false, se
   return rows.concat(membersOf(parent, registry, node, staticOnly, true, seen));
 }
 
+function ancestors(definition, node, registry) {
+  const names = new Set();
+  for (let d = definition; d !== undefined; ) {
+    const superName = d.getSuperClass?.();
+    if (superName === undefined || names.has(superName.toUpperCase())) break;
+    names.add(superName.toUpperCase());
+    d = findClassLike(node, registry, superName);
+  }
+  return names;
+}
+
 function enclosingClass(node) {
   for (let n = node; n !== undefined; n = n.getParent()) {
     const id = n.getIdentifier();
@@ -288,6 +338,10 @@ function enclosingClass(node) {
 export async function proposals({source, line, column, filename, withFile}) {
   const ctx = context(String(source).replace(/\r\n?/g, "\n"), line, column);
   if (ctx === undefined || (ctx.prefix === "" && ctx.selector === "")) return [];
+  // a selector after ] or ) (lt[ 1 ]-, get( )->, NEW x( )->): what it
+  // selects from is an expression this does not evaluate; no names rather
+  // than the wrong ones
+  if (ctx.selector === "" && /(->|=>|-|~)$/.test(ctx.before)) return [];
   const found = scopeAt(withFile, filename, ctx, ctx.lines.join("\n"));
   const prefix = ctx.prefix.toUpperCase();
   const matches = (name) => name.toUpperCase().startsWith(prefix);
@@ -339,7 +393,7 @@ export async function proposals({source, line, column, filename, withFile}) {
         rows.push({name, group: 0, fields: reference ? REFERENCE : VARIABLE});
       }
     }
-    if (ctx.before.trim() === "" || /[.:,]\s*$/.test(ctx.before)) {
+    if (statementStart(ctx)) {
       for (const keyword of await statementKeywords()) if (matches(keyword)) rows.push({name: keyword, group: 2, fields: KEYWORD});
     }
   }
@@ -400,9 +454,11 @@ export function callPattern(method) {
   const exporting = parameters.getExporting();
   const changing = parameters.getChanging();
   const returning = parameters.getReturning();
-  if (importing.length + exporting.length + changing.length === 0 && returning === undefined) return `${name}( ).`;
+  // classic EXCEPTIONS (not RAISING): the call must name them
+  const exceptions = (method.getExceptions?.() ?? []).filter((e) => typeof e === "string");
+  if (importing.length + exporting.length + changing.length + exceptions.length === 0 && returning === undefined) return `${name}( ).`;
   const required = importing.filter((p) => !optional.has(p.getName().toUpperCase()));
-  if (exporting.length + changing.length === 0 && returning === undefined && importing.length === 1 && required.length === 1) {
+  if (exporting.length + changing.length + exceptions.length === 0 && returning === undefined && importing.length === 1 && required.length === 1) {
     return `${name}( ${required[0].getName().toLowerCase()} =  ).`;
   }
   const lines = [`${name}(`];
@@ -416,6 +472,11 @@ export function callPattern(method) {
   section("IMPORTING", exporting, () => false);
   section("CHANGING", changing, (p) => !optional.has(p.getName().toUpperCase()));
   if (returning !== undefined) section("RECEIVING", [returning], () => false);
+  if (exceptions.length > 0) {
+    lines.push("  EXCEPTIONS");
+    exceptions.forEach((e, i) => lines.push(`    ${e.toLowerCase()} = ${i + 1}`));
+    lines.push(`    others = ${exceptions.length + 1}`);
+  }
   lines.push(").");
   return lines.join("\r\n");
 }
@@ -429,7 +490,9 @@ export async function inStore(store, type, name, include = "main") {
   const entry = store.find(type, name);
   const suffix = type === "CLAS" && include !== "main" ? INCLUDES[include] : undefined;
   const file = entry?.file === undefined ? undefined : suffix === undefined ? entry.file : entry.file.replace(/\.clas\.abap$/, suffix);
-  if (file === undefined || (type === "CLAS" && include !== "main" && suffix === undefined)) {
+  // only an object with an ABAP file of its own is completed in the tree's
+  // registry (a function group's file is its XML)
+  if (file === undefined || !file.endsWith(".abap") || (type === "CLAS" && include !== "main" && suffix === undefined)) {
     const filename = `${String(name).toLowerCase().replace(/\//g, "#")}.${String(type).toLowerCase()}.abap`;
     return {filename, withFile: singleFile(filename)};
   }

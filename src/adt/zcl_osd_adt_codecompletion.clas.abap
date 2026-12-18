@@ -15,6 +15,9 @@ CLASS zcl_osd_adt_codecompletion DEFINITION PUBLIC FINAL CREATE PUBLIC.
     INTERFACES zif_osd_adt_route.
     "! the include a source URI names: main, or a class include
     CLASS-METHODS include_of IMPORTING iv_path TYPE string RETURNING VALUE(rv_include) TYPE string.
+    "! the object part of a source URI: a class include or a function
+    "! module names the class or the group, not an object of its own
+    CLASS-METHODS object_path IMPORTING iv_path TYPE string RETURNING VALUE(rv_path) TYPE string.
     "! a pattern key as it may travel inside a JSON string
     CLASS-METHODS plain IMPORTING iv_text TYPE string RETURNING VALUE(rv_text) TYPE string.
   PROTECTED SECTION.
@@ -31,6 +34,19 @@ CLASS zcl_osd_adt_codecompletion IMPLEMENTATION.
       SPLIT iv_path AT `/includes/` INTO lv_head lv_rest.
       SPLIT lv_rest AT `/` INTO rv_include lv_head.
       rv_include = to_lower( rv_include ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD object_path.
+    DATA lv_offset TYPE i.
+    rv_path = iv_path.
+    FIND FIRST OCCURRENCE OF `/includes/` IN rv_path MATCH OFFSET lv_offset.
+    IF sy-subrc = 0.
+      rv_path = rv_path(lv_offset).
+    ENDIF.
+    FIND FIRST OCCURRENCE OF `/fmodules/` IN rv_path MATCH OFFSET lv_offset.
+    IF sy-subrc = 0.
+      rv_path = rv_path(lv_offset).
     ENDIF.
   ENDMETHOD.
 
@@ -67,7 +83,7 @@ CLASS zcl_osd_adt_codecompletion IMPLEMENTATION.
     ENDIF.
     SPLIT lv_uri AT `#` INTO lv_base lv_rest.
     SPLIT lv_base AT `?` INTO lv_path lv_rest.
-    ls_object = zcl_osd_adt_types=>object_from_uri( lv_path ).
+    ls_object = zcl_osd_adt_types=>object_from_uri( object_path( lv_path ) ).
     IF ls_object-found = abap_false.
       lx_error = zcx_osd_adt=>invalid_request( |{ lv_path } is not a source this system knows| ).
       RAISE EXCEPTION lx_error.

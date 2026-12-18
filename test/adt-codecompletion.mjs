@@ -70,3 +70,49 @@ describe("ADT code completion (this tree's own cases)", () => {
     expect((await ask(c)).map(shape)).not.to.deep.equal(fixture.cases.find((x) => x.case === "var").proposals);
   });
 });
+
+describe("ADT code completion (critic round 1)", () => {
+  const ask = (source, marker = "|") => {
+    const lines = source.split("\n");
+    const line = lines.findIndex((l) => l.includes(marker)) + 1;
+    const column = lines[line - 1].indexOf(marker);
+    const clean = source.replace(marker, "");
+    return proposals({source: clean, line, column, filename: FILE, withFile: singleFile(FILE)}).then((rows) => rows.map((r) => r.identifier));
+  };
+  const CLS = "REPORT zx.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS m. DATA mv TYPE i. ENDCLASS.\n";
+  it("typed from the top inside a method: the open IF, METHOD and CLASS are closed", async () => {
+    expect(await ask(CLS + "CLASS lcl IMPLEMENTATION.\nMETHOD m.\nIF mv = 1.\nme->|")).to.deep.equal(["MV", "M"]);
+  });
+  it("a statement that swallows ENDMETHOD on the next line, in a method", async () => {
+    expect(await ask(CLS + "CLASS lcl IMPLEMENTATION.\nMETHOD m.\nDATA lv_loc TYPE i.\nWRITE lv_l|\nENDMETHOD.\nENDCLASS.")).to.deep.equal(["LV_LOC"]);
+  });
+  it("AT FIRST ... ENDAT inside a LOOP keeps the blocks balanced", async () => {
+    const src = "REPORT zx.\nDATA lt TYPE STANDARD TABLE OF i.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string.\nLOOP AT lt INTO lv_count.\nAT FIRST.\nENDAT.\nIF lv_count = 1.\nlv_t|";
+    expect(await ask(src)).to.deep.equal(["LV_TEXT"]);
+  });
+  it("a subclass sees its superclass's protected members, not its private ones", async () => {
+    const src = "REPORT zx.\nCLASS lp DEFINITION. PUBLIC SECTION. DATA pub TYPE i. PROTECTED SECTION. DATA mv_prot TYPE i. PRIVATE SECTION. DATA mv_priv TYPE i. ENDCLASS.\n"
+      + "CLASS lp IMPLEMENTATION. ENDCLASS.\nCLASS lc DEFINITION INHERITING FROM lp. PUBLIC SECTION. METHODS x. ENDCLASS.\nCLASS lc IMPLEMENTATION.\nMETHOD x.\nme->|\nENDMETHOD.\nENDCLASS.";
+    expect(await ask(src)).to.include.members(["MV_PROT", "PUB"]).and.not.include("MV_PRIV");
+  });
+  it("after ] or ) nothing is offered rather than the wrong names", async () => {
+    const H = "REPORT zx.\nTYPES: BEGIN OF ty, carrid TYPE c LENGTH 3, END OF ty.\nDATA lt_s TYPE STANDARD TABLE OF ty WITH EMPTY KEY.\nDATA ls_s TYPE ty.\nDATA lo TYPE i.\n";
+    expect(await ask(H + "lv = lt_s[ 1 ]-l|")).to.deep.equal([]);
+    expect(await ask(H + "lv = get( )->l|")).to.deep.equal([]);
+  });
+  it("no keywords inside a chain", async () => {
+    const H = "REPORT zx.\nDATA lv_count TYPE i.\nDATA lv_w TYPE i.\n";
+    expect(await ask(H + "WRITE: / lv_count, w|")).to.deep.equal([]);
+    expect(await ask(H + "DATA: a TYPE i, d|")).to.deep.equal([]);
+    expect(await ask(H + "WRITE lv_count. w|")).to.include("WRITE");
+  });
+  it("inside a string template's { } it is code again", async () => {
+    expect(await ask("REPORT zx.\nDATA lv_count TYPE i.\nWRITE |a{ lv_c§", "§")).to.deep.equal(["LV_COUNT"]);
+    expect(await ask("REPORT zx.\nDATA lv_count TYPE i.\nWRITE |a lv_c§", "§")).to.deep.equal([]);
+  });
+  it("a method with classic EXCEPTIONS gets them in its call pattern", async () => {
+    const src = "REPORT zx.\nCLASS lcl DEFINITION. PUBLIC SECTION. METHODS g IMPORTING iv TYPE i EXCEPTIONS fail. ENDCLASS.\nCLASS lcl IMPLEMENTATION. METHOD g. ENDMETHOD. ENDCLASS.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\nlo->g";
+    const text = await insertion({source: src, line: src.split("\n").length, column: 5, filename: FILE, withFile: singleFile(FILE), patternKey: "G"});
+    expect(text).to.equal("g(\r\n  EXPORTING\r\n    iv = \r\n  EXCEPTIONS\r\n    fail = 1\r\n    others = 2\r\n).");
+  });
+});
