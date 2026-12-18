@@ -6,6 +6,8 @@ CLASS ltcl_settings DEFINITION FINAL FOR TESTING DURATION SHORT RISK LEVEL HARML
     METHODS unknown_style FOR TESTING.
     METHODS foreign_document FOR TESTING.
     METHODS stored_row FOR TESTING.
+    METHODS long_user FOR TESTING.
+    METHODS fallback_note FOR TESTING.
 ENDCLASS.
 
 CLASS ltcl_settings IMPLEMENTATION.
@@ -54,6 +56,29 @@ CLASS ltcl_settings IMPLEMENTATION.
         cl_abap_unit_assert=>fail( `another namespace is not the settings document` ).
       CATCH zcx_osd_adt ##NO_HANDLER.
     ENDTRY.
+  ENDMETHOD.
+
+  METHOD long_user.
+    DATA ls_row TYPE zosd_adt_ppset.
+    DATA lv_user TYPE string.
+    DATA ls_settings TYPE zcl_osd_adt_prettyprinter=>ty_settings.
+*   a logon longer than the key: written truncated, read back the same way
+    lv_user = `PPTEST_A_VERY_LONG_LOGON_NAME_BEYOND_FORTY_CHARS`.
+    ls_row-mandt = sy-mandt.
+    ls_row-uname = lv_user.
+    ls_row-indentation = abap_true.
+    ls_row-casestyle = `keywordLower`.
+    ls_row-keepident = abap_true.
+    MODIFY zosd_adt_ppset FROM ls_row.
+    ls_settings = zcl_osd_adt_prettyprinter=>settings( lv_user ).
+    DELETE FROM zosd_adt_ppset WHERE mandt = sy-mandt AND uname = ls_row-uname.
+    cl_abap_unit_assert=>assert_equals( act = ls_settings-style exp = `keywordLower` ).
+  ENDMETHOD.
+
+  METHOD fallback_note.
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_prettyprinter=>fallback( `{"fallback":"case"}` ) exp = `case` ).
+    cl_abap_unit_assert=>assert_initial( zcl_osd_adt_prettyprinter=>fallback( `{"fallback":""}` ) ).
+    cl_abap_unit_assert=>assert_initial( zcl_osd_adt_prettyprinter=>fallback( `` ) ).
   ENDMETHOD.
 
   METHOD stored_row.

@@ -96,28 +96,58 @@ function shift(line, delta) {
 // what a source says, whatever its layout: the kind of every statement and
 // its tokens, a literal as it is and every other token in upper case
 export function meaning(source) {
+  const lines = source.split("\n");
   return parse(source).getStatements().map(statement => statement.get().constructor.name + "\u0001"
-    + statement.getTokens().map(token => token instanceof abaplint.Tokens.StringToken
+    // native SQL is compared as text, blanks and all: the database reads it
+    + (statement.get() instanceof abaplint.NativeSQL ? raw(lines, statement) : statement.getTokens().map(token => token instanceof abaplint.Tokens.StringToken
       || token instanceof abaplint.Tokens.Comment || token instanceof abaplint.Tokens.StringTemplate
       || token instanceof abaplint.Tokens.StringTemplateBegin || token instanceof abaplint.Tokens.StringTemplateMiddle
-      || token instanceof abaplint.Tokens.StringTemplateEnd || statement.get() instanceof abaplint.NativeSQL
-      ? token.getStr() : token.getStr().toUpperCase()).join("\u0002")).join("\u0003");
+      || token instanceof abaplint.Tokens.StringTemplateEnd
+      ? token.getStr() : token.getStr().toUpperCase()).join("\u0002"))).join("\u0003");
+}
+
+function raw(lines, statement) {
+  const start = statement.getFirstToken().getStart(), end = statement.getLastToken().getEnd();
+  const rows = lines.slice(start.getRow() - 1, end.getRow());
+  rows[rows.length - 1] = rows[rows.length - 1].slice(0, end.getCol() - 1);
+  rows[0] = rows[0].slice(start.getCol() - 1);
+  return rows.join("\n");
+}
+
+const nativeRows = statements => {
+  const rows = new Set();
+  for (const s of statements) if (s.get() instanceof abaplint.NativeSQL)
+    for (let r = s.getFirstToken().getStart().getRow() - 1; r <= s.getLastToken().getEnd().getRow() - 1; r++) rows.add(r);
+  return rows;
+};
+
+// the first candidate that says what the source says, or the source itself
+export function choose(source, candidates) {
+  const want = meaning(source);
+  for (const [index, candidate] of candidates.entries()) {
+    if (meaning(candidate.replace(/\r\n/g, "\n")) === want) return {source: candidate, fallback: ["", "case"][index] ?? "case"};
+  }
+  return {source: source.split("\n").join("\r\n"), fallback: "none"};
 }
 
 // A formatter must not change what the code says. The answer is parsed again
 // and compared with the source; if anything but layout and case moved, the
 // answer is the case alone, and if even that differs, the source unchanged.
-export function prettyPrint(input, given = {}) {
+// The report says which answer it is: "" the formatted one, "case" the
+// case change alone, "none" the source unchanged.
+export function prettyPrintReport(input, given = {}) {
   const settings = {...DEFAULTS, ...given};
   if (!STYLES.includes(settings.style)) throw new Error(`unknown pretty printer style ${settings.style}`);
-  const source = String(input ?? "").replace(/\r\n?/g, "\n");
-  if (source === "") return "";
-  const want = meaning(source);
-  for (const attempt of [settings, {...settings, indentation: false}]) {
-    const answer = format(source, attempt);
-    if (meaning(answer.replace(/\r\n/g, "\n")) === want) return answer;
-  }
-  return source.split("\n").join("\r\n");
+  // compared against the source as given: a lone CR inside a literal is not a
+  // line end there, so making it one is caught and refused
+  const given_ = String(input ?? "").replace(/\r\n/g, "\n");
+  if (given_ === "") return {source: "", fallback: ""};
+  const source = given_.replace(/\r/g, "\n");
+  return choose(given_, [format(source, settings), format(source, {...settings, indentation: false})]);
+}
+
+export function prettyPrint(input, given = {}) {
+  return prettyPrintReport(input, given).source;
 }
 
 function format(source, settings) {
@@ -130,6 +160,7 @@ function format(source, settings) {
   if (settings.style !== "none") programNames(lines, statements);
 
   const events = new Set();
+  const native = nativeRows(statements);
   if (settings.indentation) {
     const original = lines.slice();
     const expected = new Indent({}).getExpectedIndents(file);
@@ -157,18 +188,18 @@ function format(source, settings) {
       lines[row] = spaces(indent) + original[row].trimStart();
       const endRow = entry.statement.getLastToken().getEnd().getRow() - 1;
       for (let r = row + 1; r <= endRow; r++) {
-        if (startRows.has(r) || original[r].trim() === "") continue;
+        if (startRows.has(r) || original[r].trim() === "" || native.has(r)) continue;
         lines[r] = shift(original[r], delta);
       }
     }
     alignChains(lines, original, statements);
-    commentLines(lines, statements);
+    commentLines(lines, statements, nativeRows(statements));
   }
   pseudoComments(lines, statements);
   const out = [];
   lines.forEach((line, row) => {
     if (events.has(row) && out.length > 0 && out[out.length - 1].trim() !== "") out.push("");
-    out.push(line.replace(/[ \t]+$/, ""));
+    out.push(native.has(row) ? line : line.replace(/[ \t]+$/, ""));
   });
   if (endsInNewline && out[out.length - 1] === "") out.pop();
   return out.join("\r\n") + (endsInNewline ? "\r\n" : "");
@@ -210,7 +241,7 @@ function alignChains(lines, original, statements) {
 }
 
 // a line that is only a " comment goes where the next statement starts
-function commentLines(lines, statements) {
+function commentLines(lines, statements, native) {
   const code = statements.filter(s => !(s.get() instanceof abaplint.Comment));
   const codeRows = new Set(code.map(s => s.getFirstToken().getStart().getRow() - 1));
   // a comment line inside a statement that spans lines moves with it, not here
@@ -219,7 +250,7 @@ function commentLines(lines, statements) {
   for (let row = lines.length - 1, next = 0; row >= 0; row--) {
     const text = lines[row].trimStart();
     if (codeRows.has(row)) { next = leading(lines[row]); continue; }
-    if (text.startsWith("\"") && !inside.has(row)) lines[row] = spaces(next) + text;
+    if (text.startsWith("\"") && !inside.has(row) && !native.has(row)) lines[row] = spaces(next) + text;
   }
 }
 

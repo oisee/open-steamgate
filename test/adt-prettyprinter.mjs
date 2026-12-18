@@ -31,27 +31,42 @@ describe("osd-pretty: the ADT pretty printer", () => {
     const got = prettyPrint("REPORT zx.\nDATA lv TYPE i.\n    lv = 1\n  * 2.\nWRITE lv.\n");
     expect(got).to.equal("REPORT zx.\r\nDATA lv TYPE i.\r\nlv = 1\r\n * 2.\r\nWRITE lv.\r\n");
   });
-  it("leaves native SQL alone: EXEC SQL and an AMDP body keep their case and place", () => {
-    const exec = "EXEC SQL.\n  -- it's\n  SELECT a INTO :lv FROM t WHERE n = 'Ab'\nENDEXEC.\n";
-    expect(prettyPrint(exec).split("\r\n").slice(1, 3)).to.deep.equal(["  -- it's", "  SELECT a INTO :lv FROM t WHERE n = 'Ab'"]);
-    const amdp = "CLASS zcl_a IMPLEMENTATION.\nMETHOD m BY DATABASE PROCEDURE FOR HDB LANGUAGE SQLSCRIPT.\n  -- don't\n  lt = select a from t;\nENDMETHOD.\nENDCLASS.";
-    const out = prettyPrint(amdp);
-    expect(out).to.include("  -- don't\r\n  lt = select a from t;");
+  it("leaves native SQL alone, blanks and case, while the code around it is formatted", async () => {
+    const {prettyPrintReport} = await import("../tools/osd-pretty.mjs");
+    const exec = "if a = 1.\nEXEC SQL.\n  -- it's\n  SELECT a INTO :Lv FROM t WHERE n = 'x   \n  y'\nENDEXEC.\nwrite 'x'.\nendif.\n";
+    const report = prettyPrintReport(exec);
+    expect(report.fallback).to.equal("");
+    expect(report.source).to.include("\r\n  -- it's\r\n  SELECT a INTO :Lv FROM t WHERE n = 'x   \r\n  y'\r\n");
+    expect(report.source).to.include("  ENDEXEC.\r\n  WRITE 'x'.\r\nENDIF.");
+    const amdp = "CLASS zcl_a IMPLEMENTATION.\nMETHOD m BY DATABASE PROCEDURE FOR HDB LANGUAGE SQLSCRIPT.\n  -- don't\n  lt = select 'a  \n   b' from t;\nENDMETHOD.\nendclass.";
+    const amdpReport = prettyPrintReport(amdp);
+    expect(amdpReport.fallback).to.equal("");
+    expect(amdpReport.source).to.include("  -- don't\r\n  lt = select 'a  \r\n   b' from t;\r\n");
+    expect(amdpReport.source.endsWith("ENDCLASS.")).to.equal(true);
   });
   it("aligns a chain at its colon token, not at a colon inside a literal", () => {
     const got = prettyPrint("                    DATA: lv_a TYPE c LENGTH 1 VALUE ':',\n                      lv_b TYPE i.\n");
     expect(got).to.equal("DATA: lv_a TYPE c LENGTH 1 VALUE ':',\r\n      lv_b TYPE i.\r\n");
   });
   it("a comment line inside a statement stays with the statement", () => {
-    const got = prettyPrint("IF a = 1.\nCALL METHOD foo\n\" inner\n  EXPORTING x = 1.\nENDIF.\n");
-    expect(got.split("\r\n")[2]).to.equal("\" inner");
+    const got = prettyPrint("IF a = 1.\n  IF b = 1.\n    CALL METHOD foo\n      \" inner\n      EXPORTING x = 1.\n  ENDIF.\nENDIF.");
+    expect(got.split("\r\n")[3]).to.equal("      \" inner");
   });
   it("a lone CR is a line end", () => {
     expect(prettyPrint("WRITE 'a'.\rwrite 'b'.\n")).to.equal("WRITE 'a'.\r\nWRITE 'b'.\r\n");
   });
-  it("the guard: an answer that would change the statements falls back", async () => {
-    const {meaning} = await import("../tools/osd-pretty.mjs");
-    expect(meaning("lv = 1\n* 2.")).not.to.equal(meaning("lv = 1\n * 2."));
+  it("the guard falls back to the case alone, then to the source unchanged", async () => {
+    const {choose} = await import("../tools/osd-pretty.mjs");
+    const source = "lv = 1\n * 2.";
+    const broken = "lv = 1\r\n* 2.";
+    expect(choose(source, [broken, "LV = 1\r\n * 2."])).to.deep.equal({source: "LV = 1\r\n * 2.", fallback: "case"});
+    expect(choose(source, [broken, broken])).to.deep.equal({source: "lv = 1\r\n * 2.", fallback: "none"});
+  });
+  it("a lone CR inside a literal is not made a line end", async () => {
+    const {prettyPrintReport} = await import("../tools/osd-pretty.mjs");
+    const report = prettyPrintReport("if a = 1.\nwrite 'a\rb'.\nendif.");
+    expect(report.fallback).to.equal("none");
+    expect(report.source).to.equal("if a = 1.\r\nwrite 'a\rb'.\r\nendif.");
   });
   it("the comparison can fail: a changed golden is not equal", () => {
     const c = a4h.cases.find(x => x.case === "class");

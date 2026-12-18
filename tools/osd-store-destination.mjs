@@ -235,10 +235,12 @@ export class StoreDestination {
         case "PRETTY": {
           // the ADT pretty printer (zcl_osd_adt_prettyprinter): IV_SOURCE in,
           // EV_SOURCE out, the user's settings as IV_JSON
-          const {prettyPrint} = await import("./osd-pretty.mjs");
+          const {prettyPrintReport} = await import("./osd-pretty.mjs");
           let settings = {};
           try { settings = JSON.parse(givenText(signature, "IV_JSON") || "{}"); } catch { return refusal("invalid PRETTY settings", "NOT_SUPPORTED"); }
-          return {EV_SOURCE: prettyPrint(givenText(signature, "IV_SOURCE"), settings)};
+          // fallback: "" formatted, "case" only the case, "none" unchanged
+          const report = prettyPrintReport(givenText(signature, "IV_SOURCE"), settings);
+          return {EV_SOURCE: report.source, EV_JSON: JSON.stringify({fallback: report.fallback})};
         }
         case "CHECKRUN": {
           const {checkRunReport} = await import("./adt-checkrun.mjs");

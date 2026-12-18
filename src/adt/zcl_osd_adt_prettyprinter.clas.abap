@@ -25,6 +25,8 @@ CLASS zcl_osd_adt_prettyprinter DEFINITION PUBLIC FINAL CREATE PUBLIC.
     CLASS-METHODS from_xml IMPORTING iv_body TYPE xstring iv_user TYPE string OPTIONAL RETURNING VALUE(rs_settings) TYPE ty_settings
       RAISING zcx_osd_adt.
     CLASS-METHODS valid_style IMPORTING iv_style TYPE string RETURNING VALUE(rv_ok) TYPE abap_bool.
+    "! what the host's PRETTY answer says it fell back to: initial, case or none
+    CLASS-METHODS fallback IMPORTING iv_json TYPE string RETURNING VALUE(rv_fallback) TYPE string.
   PROTECTED SECTION.
   PRIVATE SECTION.
     CLASS-METHODS json IMPORTING is_settings TYPE ty_settings RETURNING VALUE(rv_json) TYPE string.
@@ -43,10 +45,13 @@ CLASS zcl_osd_adt_prettyprinter IMPLEMENTATION.
 
   METHOD settings.
     DATA ls_row TYPE zosd_adt_ppset.
+*   the key as the table keeps it, so a long name reads what it wrote
+    DATA lv_key TYPE zosd_adt_ppset-uname.
+    lv_key = iv_user.
     rs_settings-indentation = abap_true.
     rs_settings-style = `keywordUpper`.
     rs_settings-keep = abap_true.
-    SELECT SINGLE * FROM zosd_adt_ppset INTO ls_row WHERE mandt = sy-mandt AND uname = iv_user.
+    SELECT SINGLE * FROM zosd_adt_ppset INTO ls_row WHERE mandt = sy-mandt AND uname = lv_key.
     IF sy-subrc <> 0.
       RETURN.
     ENDIF.
@@ -124,6 +129,8 @@ CLASS zcl_osd_adt_prettyprinter IMPLEMENTATION.
     DATA ls_answer TYPE zcl_osd_adt_host=>ty_answer.
     DATA lv_source TYPE string.
     DATA lv_user TYPE string.
+    DATA lv_fallback TYPE string.
+    DATA ls_header TYPE ihttpnvp.
 *   the ADT session's user (Basic logon), as the other ADT routes key
 *   per user; sy-uname is the runtime's one identity, the same for all
     lv_user = to_upper( is_request-session-user ).
@@ -156,6 +163,27 @@ CLASS zcl_osd_adt_prettyprinter IMPLEMENTATION.
     ls_answer = zcl_osd_adt_host=>store( iv_command = `PRETTY` iv_source = lv_source
       iv_json = json( settings( lv_user ) ) ).
     rs_response-body = ls_answer-source.
+*   the host refused its own layout or even the case (the answer would have
+*   said something else than the source): say so
+    lv_fallback = fallback( ls_answer-json ).
+    IF lv_fallback IS NOT INITIAL.
+      ls_header-name = `X-OSD-Pretty`.
+      ls_header-value = |fallback: { lv_fallback }|.
+      APPEND ls_header TO rs_response-headers.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD fallback.
+    DATA lo_json TYPE REF TO zcl_ajson.
+    IF iv_json IS INITIAL.
+      RETURN.
+    ENDIF.
+    TRY.
+        lo_json = zcl_ajson=>parse( iv_json ).
+        rv_fallback = lo_json->get_string( `/fallback` ).
+      CATCH zcx_ajson_error.
+        CLEAR rv_fallback.
+    ENDTRY.
   ENDMETHOD.
 
 ENDCLASS.
