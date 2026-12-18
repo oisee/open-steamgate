@@ -83,6 +83,8 @@ const EXPECT = {
   ZCL_GOGEN_T_RTTIREF: {Go: "T/RF:l/RD:l/R:F/D", JS: "ERROR NOT_COMPILED in Native_DESCRIBE_BY_DATA: a host function of the Go runtime"},
   // Unmeasured: ABAP keyword documentation, CONV d( ) in date arithmetic (#1006).
   ZCL_GOGEN_T_CONVD: "20240104/20250102/20240229/20240330/20240331",
+  // Unmeasured: CL_ABAP_CONV_CODEPAGE UTF-8 out and in (#990).
+  ZCL_GOGEN_T_CODEPAGE: "50415231/636166C3A9/4/PAR1",
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
