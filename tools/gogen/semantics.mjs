@@ -77,6 +77,8 @@ const EXPECT = {
   ZCL_GOGEN_T_NESTKEY: "2/3/a/20/X/30/none",
   // Measured by abapiti on SAP ABAP Platform 7.58 (inbox case 018): X=>M beside a class X_M (#539).
   ZCL_GOGEN_T_NM_ADD: "5/4",
+  // int8 conversions: #538 measured by abapiti (SAP ABAP Platform 7.58), #1007 / #1008 unmeasured.
+  ZCL_GOGEN_T_I8MIX: "42/8000000000/-17/7/7/7.00/3/5/9/4",
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
