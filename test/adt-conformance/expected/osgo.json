@@ -73,6 +73,9 @@
   "K1-prettyprinter-settings": "pass",
   "K2-prettyprinter-format": "known-gap: the formatting is the host's PRETTY command (abaplint), which the Go store does not have",
   "K3-prettyprinter-bad-style": "pass",
+  "L1-atc-customizing": "pass",
+  "L2-atc-worklist": "pass",
+  "L3-atc-run": "known-gap: the checks are the host's ATC command (abaplint rules), which the Go store does not have",
   "U2-whereused-missing": "pass",
   "G1-core-discovery-form": "pass",
   "G2-discovery-grouped": "pass"

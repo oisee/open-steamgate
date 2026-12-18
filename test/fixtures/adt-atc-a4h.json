@@ -1,0 +1,20 @@
+{
+ "oracle": "A4H 2025 developer edition, client 001, 2026-12-18: a $TMP class with one finding (priority 2); POST atc/worklists, POST atc/runs with vsp's body, GET atc/worklists/<id>; the class was deleted after. User, ids, timestamps and SAP texts replaced; the scaAttributes list left out",
+ "customizing": {
+  "status": 200,
+  "contentType": null,
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><atc:customizing xmlns:atc=\"http://www.sap.com/adt/atc\"><properties><property name=\"ciCheckFlavour\" value=\"true\"/><property name=\"systemCheckVariant\" value=\"<system check variant>\"/><property name=\"isCCSTunnelEnabled\" value=\"false\"/><property name=\"isTransportableExemptionTypeUsed\" value=\"false\"/></properties><exemption><reasons><reason id=\"FPOS\" justificationMandatory=\"true\" title=\"<reason>\"/><reason id=\"OTHR\" justificationMandatory=\"true\" title=\"<reason>\"/></reasons><validities><validity id=\"U\" value=\"No Restrictions\"/><validity id=\"D\" value=\"Date\"/></validities></exemption></atc:customizing>"
+ },
+ "worklistCreate": {
+  "status": 200,
+  "body": "<id> (32 hex digits, text/plain)"
+ },
+ "run": {
+  "status": 200,
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><atcworklist:worklistRun xmlns:atcworklist=\"http://www.sap.com/adt/atc/worklist\"><atcworklist:worklistId><id></atcworklist:worklistId><atcworklist:worklistTimestamp><timestamp></atcworklist:worklistTimestamp><atcworklist:infos><atcinfo:info xmlns:atcinfo=\"http://www.sap.com/adt/atc/info\"><atcinfo:type>FINDING_STATS</atcinfo:type><atcinfo:description>0,1,0</atcinfo:description></atcinfo:info></atcworklist:infos></atcworklist:worklistRun>"
+ },
+ "worklist": {
+  "status": 200,
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><atcworklist:worklist atcworklist:id=\"<id>\" atcworklist:timestamp=\"<timestamp>\" atcworklist:usedObjectSet=\"99999999999999999999999999999999\" atcworklist:objectSetIsComplete=\"true\" xmlns:atcworklist=\"http://www.sap.com/adt/atc/worklist\"><atcworklist:objectSets><atcworklist:objectSet atcworklist:name=\"00000000000000000000000000000000\" atcworklist:title=\"All Objects\" atcworklist:kind=\"ALL\"/><atcworklist:objectSet atcworklist:name=\"99999999999999999999999999999999\" atcworklist:title=\"Last Check Run\" atcworklist:kind=\"LAST_RUN\"/></atcworklist:objectSets><atcworklist:objects><atcobject:object adtcore:uri=\"/sap/bc/adt/atc/objects/R3TR/CLAS/ZCL_OSG_ATC\" adtcore:type=\"CLAS\" adtcore:name=\"ZCL_OSG_ATC\" adtcore:packageName=\"$TMP\" atcobject:author=\"\" xmlns:atcobject=\"http://www.sap.com/adt/atc/object\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><atcobject:findings><atcfinding:finding adtcore:uri=\"/sap/bc/adt/atc/findings/itemid/<id>/index/26\" atcfinding:location=\"/sap/bc/adt/oo/classes/zcl_osg_atc/source/main#type=CLAS%2FOM;name=RUN;start=7\" atcfinding:processor=\"\" atcfinding:lastChangedBy=\"\" atcfinding:priority=\"2\" atcfinding:checkId=\"<checkId>\" atcfinding:checkTitle=\"<check title>\" atcfinding:messageId=\"0800\" atcfinding:messageTitle=\"<message>\" atcfinding:exemptionApproval=\"\" atcfinding:exemptionKind=\"\" atcfinding:checksum=\"<checksum>\" atcfinding:quickfixInfo=\"<quickfixInfo>\" xmlns:atcfinding=\"http://www.sap.com/adt/atc/finding\"><atom:link href=\"/sap/bc/adt/documentation/atc/documents/itemid/<id>/index/26\" rel=\"http://www.sap.com/adt/relations/documentation\" type=\"text/html\" xmlns:atom=\"http://www.w3.org/2005/Atom\"/><atcfinding:quickfixes atcfinding:manual=\"false\" atcfinding:automatic=\"false\" atcfinding:pseudo=\"false\"/></atcfinding:finding></atcobject:findings></atcobject:object></atcworklist:objects><atcworklist:infos/></atcworklist:worklist>"
+ }
+}

@@ -290,6 +290,15 @@ CLASS zcl_osd_adt_router IMPLEMENTATION.
       iv_handler = `ZCL_OSD_ADT_PRETTYPRINTER` CHANGING ct_routes = rt_routes ).
     add( EXPORTING iv_method = `PUT` iv_pattern = `/sap/bc/adt/abapsource/prettyprinter/settings`
       iv_handler = `ZCL_OSD_ADT_PRETTYPRINTER` CHANGING ct_routes = rt_routes ).
+*   ATC: the host's ATC runs this tree's abaplint rules
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/atc/customizing`
+      iv_handler = `ZCL_OSD_ADT_ATC` CHANGING ct_routes = rt_routes ).
+    add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/atc/worklists`
+      iv_handler = `ZCL_OSD_ADT_ATC` CHANGING ct_routes = rt_routes ).
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/atc/worklists/:id`
+      iv_handler = `ZCL_OSD_ADT_ATC` CHANGING ct_routes = rt_routes ).
+    add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/atc/runs`
+      iv_handler = `ZCL_OSD_ADT_ATC` CHANGING ct_routes = rt_routes ).
 *   everything else is still the Node facade's, until its group moves
 *   A2: editor helpers, transport checks and occurrence markers.
     add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/feeds`

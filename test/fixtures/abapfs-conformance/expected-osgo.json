@@ -164,14 +164,13 @@
       "reason": "GET /sap/bc/adt/cts/transportrequests/searchconfiguration/configurations is not served by ABAP here."
     },
     "atc.customizing": {
-      "status": "MISSING",
-      "feature": "ATC customizing",
-      "reason": "GET /sap/bc/adt/atc/customizing is not served by ABAP here."
+      "status": "PASS",
+      "feature": "ATC customizing"
     },
     "atc.run": {
       "status": "MISSING",
       "feature": "ATC run on an object",
-      "reason": "POST /sap/bc/adt/atc/runs is not served by ABAP here."
+      "reason": "The checks are the host's ATC command (abaplint rules over Node); the Go store has none."
     },
     "debugger.coreDiscovery": {
       "status": "PASS",
