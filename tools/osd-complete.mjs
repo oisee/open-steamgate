@@ -89,9 +89,12 @@ export function context(source, line, column) {
 // literal; inside a template's { } it is in code again
 function inLiteralOrComment(text) {
   let quote;
+  let escaped = false;
   const templates = [];
   for (const ch of text) {
     if (quote !== undefined) {
+      if (escaped) { escaped = false; continue; }
+      if (quote === "|" && ch === "\\") { escaped = true; continue; }
       if (quote === "|" && ch === "{") { templates.push("|"); quote = undefined; continue; }
       if (ch === quote) quote = undefined;
       continue;
@@ -110,9 +113,18 @@ function statementStart(ctx) {
   const text = ctx.lines.slice(0, ctx.line - 1).concat([ctx.text.slice(0, ctx.start)]).join("\n");
   let last = "";
   let quote;
+  const templates = [];
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (quote !== undefined) { if (ch === quote || (quote === "\"" && ch === "\n")) quote = undefined; continue; }
+    // a literal or a comment ends at its line's end at the latest; a
+    // template's backslash escapes the next character, its { } is code
+    if (quote !== undefined) {
+      if (quote === "|" && ch === "\\") { i++; continue; }
+      if (quote === "|" && ch === "{") { templates.push("|"); quote = undefined; continue; }
+      if (ch === quote || ch === "\n") { quote = undefined; if (ch === "|") last = "|"; }
+      continue;
+    }
+    if (ch === "}" && templates.length > 0) { quote = templates.pop(); continue; }
     if (ch === "*" && (i === 0 || text[i - 1] === "\n")) { quote = "\n"; continue; }
     if (ch === "\"") { quote = "\""; continue; }
     if (ch === "'" || ch === "`" || ch === "|") { quote = ch; continue; }
@@ -131,6 +143,7 @@ function statementStart(ctx) {
 function probes(source, ctx, filename) {
   const file = new abaplint.MemoryFile(filename, source);
   const parsed = parseFile(file);
+  if (parsed === undefined) return undefined;
   const statements = parsed.getStatements();
   const at = new abaplint.Position(ctx.line, ctx.column + 1);
   let current;
@@ -182,19 +195,22 @@ function parseFile(file) {
   const registry = new abaplint.Registry();
   registry.addFile(file);
   registry.parse();
-  return registry.getFirstObject().getABAPFiles()[0];
+  const object = registry.getFirstObject();
+  return typeof object?.getABAPFiles === "function" ? object.getABAPFiles()[0] : undefined;
 }
 
 // the scope node at the cursor, in a registry where the object's file holds
 // the probe; `withFile(text, fn)` swaps it in and back (the store's own
 // registry for the tree, or a registry of one file in a test)
 function scopeAt(withFile, filename, ctx, source) {
-  const {blanked, statements, start} = probes(source, ctx, filename);
+  const probe = probes(source, ctx, filename);
+  if (probe === undefined) return undefined;
+  const {blanked, statements, start} = probe;
   const at = start ?? new abaplint.Position(ctx.line, ctx.start + 1);
   // which text has a structure is decided on a parse of the file alone, so
   // the shared registry is swapped once per completion, not twice
   const blank = blanked.join("\n");
-  const text = parseFile(new abaplint.MemoryFile(filename, blank)).getStructure() !== undefined
+  const text = parseFile(new abaplint.MemoryFile(filename, blank))?.getStructure() !== undefined
     ? blank : closed(blanked, statements, at.getRow());
   return withFile(text, (registry, object) => {
     const file = object?.getABAPFileByName(filename);
@@ -496,7 +512,9 @@ export async function inStore(store, type, name, include = "main") {
     const filename = `${String(name).toLowerCase().replace(/\//g, "#")}.${String(type).toLowerCase()}.abap`;
     return {filename, withFile: singleFile(filename)};
   }
-  const object = (registry) => registry.getObject(type, String(entry.name ?? name).toUpperCase());
+  const {TYPES} = await import("./osd-store-types.mjs");
+  // an include is a program to abaplint (as registryIssues knows)
+  const object = (registry) => registry.getObject(TYPES[type]?.sameFileAs ?? type, String(entry.name ?? name).toUpperCase());
   return {filename: "/" + file, withFile: (text, fn) => withSource(store, file, text, (registry) => fn(registry, object(registry)))};
 }
 

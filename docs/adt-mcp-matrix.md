@@ -158,6 +158,8 @@ vsp `CodeCompletion` now passes, so the expected file counts 46 passes, and a ru
   - `elementinfo` (the hover);
   - names through an interface (`intf~m`);
   - the class's own methods as bare words.
+  - inside a function module: the group's file is its XML, so the module is completed on its own, without the group's globals, and with no names yet;
+  - hyphenated keywords (`MOVE-CORRESPONDING`, `CLASS-DATA`) typed past their hyphen.
 - On osgo completion is a known gap, for the same reason as the formatting: the Go store has no `COMPLETE`.
 
 ## Next

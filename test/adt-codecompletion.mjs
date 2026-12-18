@@ -115,4 +115,18 @@ describe("ADT code completion (critic round 1)", () => {
     const text = await insertion({source: src, line: src.split("\n").length, column: 5, filename: FILE, withFile: singleFile(FILE), patternKey: "G"});
     expect(text).to.equal("g(\r\n  EXPORTING\r\n    iv = \r\n  EXCEPTIONS\r\n    fail = 1\r\n    others = 2\r\n).");
   });
+  it("literals end at their line, and a template's { } holds code", async () => {
+    // an unclosed literal does not swallow the lines after it; a quote
+    // literal inside a template's { } may hold a bar
+    expect(await ask("REPORT zx.\nWRITE 'abc.\nw§", "§")).to.deep.equal([]);
+    expect(await ask("REPORT zx.\nWRITE |{ 'a|b' }|.\nw§", "§")).to.include("WRITE");
+  });
+  it("a template's escapes: \\{ stays text, \\| does not end it", async () => {
+    expect(await ask("REPORT zx.\nDATA lv_count TYPE i.\nWRITE |a\\{ lv_c§", "§")).to.deep.equal([]);
+    expect(await ask("REPORT zx.\nWRITE |a\\|b|.\nw§", "§")).to.include("WRITE");
+  });
+  it("a file kind abaplint does not know answers nothing instead of throwing", async () => {
+    const f = "zx.xyz.abap";
+    expect(await proposals({source: "x", line: 1, column: 1, filename: f, withFile: singleFile(f)})).to.deep.equal([]);
+  });
 });

@@ -40,13 +40,19 @@ CLASS zcl_osd_adt_codecompletion IMPLEMENTATION.
   METHOD object_path.
     DATA lv_offset TYPE i.
     rv_path = iv_path.
-    FIND FIRST OCCURRENCE OF `/includes/` IN rv_path MATCH OFFSET lv_offset.
-    IF sy-subrc = 0.
-      rv_path = rv_path(lv_offset).
+*   only a class has includes under its own URI (a program include is the
+*   collection programs/includes, an object of its own)
+    IF rv_path CS `/oo/classes/`.
+      FIND FIRST OCCURRENCE OF `/includes/` IN rv_path MATCH OFFSET lv_offset.
+      IF sy-subrc = 0.
+        rv_path = rv_path(lv_offset).
+      ENDIF.
     ENDIF.
-    FIND FIRST OCCURRENCE OF `/fmodules/` IN rv_path MATCH OFFSET lv_offset.
-    IF sy-subrc = 0.
-      rv_path = rv_path(lv_offset).
+    IF rv_path CS `/functions/groups/`.
+      FIND FIRST OCCURRENCE OF `/fmodules/` IN rv_path MATCH OFFSET lv_offset.
+      IF sy-subrc = 0.
+        rv_path = rv_path(lv_offset).
+      ENDIF.
     ENDIF.
   ENDMETHOD.
 
