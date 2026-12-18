@@ -2,9 +2,9 @@
   "schema": 1,
   "artefact": "vscode-web",
   "files": {
-    "CHANGELOG.md": "efe454b6032ef3d46a64e01914d0e52ae411c0c78100af3ac39faf583e730b32",
+    "CHANGELOG.md": "7ed8d3a07d56c974ab1c04746c8fb95f78eb4c5252ac4403b5c4772299131bb1",
     "README.md": "6e15f9e0ced5c2d9871d8fa5399a3e146e0f725900ff696a21f85d6394588d62",
-    "dist/web/.osd-provenance.json": "14749b3733be69d27c7ea655f081db535c43985e4290c0ba767aacd2c683a310",
+    "dist/web/.osd-provenance.json": "fa49b93d93c4459c02072516e7138bd58d65a2291b09f7a69a66d0df3ced9458",
     "dist/web/app/Component.js": "20be20c142b6e50933603329fcf880590b8461bc9941512090d443a6dc5ae488",
     "dist/web/app/analytics/Component.js": "b83568419df2310442baca5ff3340d252630cbcaa21844c1830e4013b2ea3522",
     "dist/web/app/analytics/annotations/annotations.xml": "503ab445c00a46828d59388a86f6ab4b39dd10a9b6837b01ba924a7529e70428",
@@ -145,7 +145,7 @@
     "dist/web/app/zvdb/quality/manifest.json": "5b7b8d7358558eaa93f888c452173d6a8aa020fdc8e3de80e23be66d93b85331",
     "dist/web/app/zvdb/quality.json": "5800f8027da653eed074e92b5e557a58aac46ec4b26e5bb8bc5dd6bc10a0167d",
     "dist/web/duckdb-mvp.wasm": "45d72a81fba8e57693d890da837c7041310e385e75619a8559839b15388dfe97",
-    "dist/web/extension.js": "8b93cec93ff195a94cc468b973d961b02b1d4c169b7aa61a8383ab6648f15bdc",
+    "dist/web/extension.js": "c4e7406f76644e112c8322ce76175c8906f99c7288d5217a6388e6befc48922c",
     "dist/web/media/zlsd-music.w3mi.data.m4a": "746357151e1329b4592c687887df8afa0506eddaeb13dc6019baea375c27632a",
     "dist/web/media/zlsd-show.w3mi.data.gz": "15fc7d7481e35aa4d42adcd30a05771aaa291e0b0312ddcea65c1f1a457629b7",
     "dist/web/media/zo4d_00_sales@252epng.w3mi.data.png": "afbe0fcc94b2eaf9bf3c13b35834c13cd001848ebc37de45aa156919fbf44925",
@@ -308,7 +308,7 @@
     "walkthrough/try-it.md": "aac6258ab6f14560e66bfb3e834ac8cabe493a3e42fd42252bddc3541b33f896",
     "walkthrough/where-things-live.md": "e862db4bbd160a36b09bd20f04aa126f794ad7fe1d00c9505bdef2f1f9c8c670"
   },
-  "generation": "f44fdbc41d816423",
+  "generation": "49ecac01019cebf2",
   "systemDigest": null,
   "systemPrivate": false,
   "inputs": [
