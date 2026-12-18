@@ -81,6 +81,8 @@ const EXPECT = {
   ZCL_GOGEN_T_I8MIX: "42/8000000000/-17/7/7/7.00/3/5/9/4",
   // Unmeasured: ABAP keyword documentation, RTTI of typed data references (#1009).
   ZCL_GOGEN_T_RTTIREF: {Go: "T/RF:l/RD:l/R:F/D", JS: "ERROR NOT_COMPILED in Native_DESCRIBE_BY_DATA: a host function of the Go runtime"},
+  // Unmeasured: ABAP keyword documentation, CONV d( ) in date arithmetic (#1006).
+  ZCL_GOGEN_T_CONVD: "20240104/20250102/20240229/20240330/20240331",
   // Unmeasured: ABAP keyword documentation, predicative method call (#991).
   ZCL_GOGEN_T_PREDCALL: "abcdefghi/3",
   // Unmeasured: ABAP keyword documentation, a method call on NEW x( ) (#540).
