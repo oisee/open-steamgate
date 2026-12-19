@@ -68,5 +68,15 @@
     "kind": "statement stub",
     "entry": "ZCL_OSD_KERNEL_GUARD=>CALL_CLASSRUN (zcl_osd_kernel_guard.clas.abap:48): @KERNEL: host code of the transpiler runtime",
     "reason": "Pre-existing JS @KERNEL classrun host-error boundary, newly exposed by src/adt source coverage. OSGo does not compile these host statements; retain this exact gap until its classrun error boundary is implemented."
+  },
+  {
+    "kind": "statement stub",
+    "entry": "ZCL_OSD_ADT_TRACES=>SQL_ON (zcl_osd_adt_traces.clas.abap:123): CALL FUNCTION 'ZOSD_SQL_TRACE' DESTINATION 'SQLTRACE': no host implementation of this destination",
+    "reason": "The Go host has no SQL trace ring; the trace state route dumps there and conformance Y1 is a known gap on osgo. Retain until the Go host serves the SQLTRACE destination."
+  },
+  {
+    "kind": "statement stub",
+    "entry": "ZCL_OSD_ADT_TRACES=>SERVER_HOST (zcl_osd_adt_traces.clas.abap:143): SERVER_HOST: sy is not a local, parameter or attribute of the subset",
+    "reason": "sy-host is outside the Go subset; only the trace state route (Y1, a known gap on osgo) reads it. Retain until gogen compiles sy-host."
   }
 ]
