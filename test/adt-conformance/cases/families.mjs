@@ -46,6 +46,10 @@ const completion = (kind, line, column, extra = {}) => ({method: 'POST', path: `
   query: {uri: `${demo}/source/main#start=${line},${column}`, signalCompleteness: 'true', ...extra},
   headers: {'content-type': kind === 'insertion' ? 'text/plain' : 'application/*', accept: kind === 'insertion' ? 'text/plain' : 'application/*'},
   body: buffer});
+const elementinfo = (line, column) => ({method: 'POST', path: '/abapsource/codecompletion/elementinfo',
+  query: {uri: `${demo}/source/main#start=${line},${column}`},
+  headers: {'content-type': 'text/plain', accept: 'application/*'}, body: buffer});
+const hover = /application\/vnd\.sap\.adt\.elementinfo\+xml/;
 const pretty = {method: 'POST', path: '/abapsource/prettyprinter',
   headers: {'content-type': 'text/plain', accept: 'text/plain'}};
 export default [
@@ -164,6 +168,15 @@ export default [
   {id: 'S3-apirelease-unknown', point: 'S3', title: 'An object the tree does not have: no contracts, nothing can be created',
     request: {path: `/apireleases/${encodeURIComponent('/sap/bc/adt/oo/classes/zcl_osd_no_such_class')}`, headers: {accept: 'application/vnd.sap.adt.apirelease.v10+xml'}},
     expect: {status: 200, body: /^(?!.*ars:contract=).*<ars:behaviour ars:create="false".*<ars:apiCatalogData/}},
+  {id: 'T1-elementinfo-attribute', point: 'T1', title: 'Element info on me->mv_x names the attribute with its level and type',
+    request: elementinfo(12, 9),
+    expect: {status: 200, contentType: hover, body: /<abapsource:elementInfo adtcore:type="[^"]+" adtcore:name="MV_X" [^>]*><abapsource:properties><abapsource:entry abapsource:key="visibility">public<\/abapsource:entry><abapsource:entry abapsource:key="level">instance<\/abapsource:entry><abapsource:entry abapsource:key="abapType">TYPE I<\/abapsource:entry>/}},
+  {id: 'T2-elementinfo-parameter', point: 'T2', title: 'Element info on a parameter inside its method: importing, by reference, mandatory',
+    request: elementinfo(12, 16),
+    expect: {status: 200, contentType: hover, body: /adtcore:name="IV_X" [^>]*><abapsource:properties><abapsource:entry abapsource:key="visibility">local<\/abapsource:entry><abapsource:entry abapsource:key="abapType">TYPE I<\/abapsource:entry><abapsource:entry abapsource:key="paramType">importing<\/abapsource:entry><abapsource:entry abapsource:key="byValue">false<\/abapsource:entry><abapsource:entry abapsource:key="optional">false<\/abapsource:entry>/}},
+  {id: 'T3-elementinfo-keyword', point: 'T3', title: 'Element info on a keyword is empty properties without the adtcore namespace, as A4H',
+    request: elementinfo(10, 3),
+    expect: {status: 200, body: /^<\?xml version="1\.0" encoding="utf-8"\?><abapsource:elementInfo xmlns:abapsource="http:\/\/www\.sap\.com\/adt\/abapsource"><abapsource:properties\/><\/abapsource:elementInfo>$/}},
   {id: 'Y1-st05-state', point: 'Y1', title: 'The trace state is one instance <host>_<SID>_00 with the SQL trace off, as vsp reads it',
     request: {path: '/st05/trace/state', headers: {accept: '*/*'}},
     expect: {status: 200, contentType: 'application/vnd.sap.adt.perf.trace.state.v1+xml; charset=utf-8',

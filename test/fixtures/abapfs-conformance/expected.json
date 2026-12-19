@@ -122,7 +122,7 @@
       "feature": "Go to definition (navigation/target)"
     },
     "editor.elementinfo": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "Hover (completion elementinfo)"
     },
     "editor.prettyprinter": {

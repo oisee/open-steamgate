@@ -1,0 +1,126 @@
+{
+ "measured": "2026-12-19, A4H 2023, POST /sap/bc/adt/abapsource/codecompletion/elementinfo?uri=<source>#start=line,column, body the source (text/plain), Accept application/*; a $TMP program created for the probe and deleted after; 200 with no content type. The source had one more line (a reference to a global SAP class, measured, not kept).",
+ "source": "REPORT zosg_ei.\nTYPES: BEGIN OF ty_s, carrid TYPE c LENGTH 3, connid TYPE n LENGTH 4, END OF ty_s.\nDATA lv_count TYPE i.\nDATA lv_text TYPE string VALUE 'x'.\nDATA ls_s TYPE ty_s.\nDATA lt_s TYPE STANDARD TABLE OF ty_s WITH EMPTY KEY.\nCONSTANTS lc_max TYPE i VALUE 10.\n\"! A local class\nCLASS lcl DEFINITION.\n  PUBLIC SECTION.\n    \"! runs it\n    \"! @parameter iv | the input\n    METHODS run IMPORTING iv TYPE i OPTIONAL CHANGING cv TYPE string RETURNING VALUE(rv) TYPE i.\n    CLASS-METHODS make RETURNING VALUE(ro) TYPE REF TO lcl.\n    DATA mv_x TYPE i.\n    CLASS-DATA gv_y TYPE string.\n  PRIVATE SECTION.\n    DATA mv_priv TYPE i.\nENDCLASS.\nCLASS lcl IMPLEMENTATION.\n  METHOD run.\n    rv = iv + mv_x.\n  ENDMETHOD.\n  METHOD make.\n  ENDMETHOD.\nENDCLASS.\nFORM do_it USING pv TYPE i.\nENDFORM.\nDATA lo TYPE REF TO lcl.\nSTART-OF-SELECTION.\n  lv_count = lv_count + lc_max.\n  ls_s-carrid = 'AA'.\n  lo = lcl=>make( ).\n  lo->run( EXPORTING iv = 1 CHANGING cv = lv_text ).\n  lo->mv_x = 1.\n  lcl=>gv_y = lv_text.\n  PERFORM do_it USING lv_count.\n  WRITE lv_text.\n  DATA(lv_inline) = strlen( lv_text ).\n",
+ "cases": {
+  "variable": {
+   "line": 31,
+   "column": 3,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PD\" adtcore:name=\"LV_COUNT\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "constant": {
+   "line": 31,
+   "column": 25,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PD\" adtcore:name=\"LC_MAX\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"constant\">true</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry><abapsource:entry abapsource:key=\"paramDefaultValue\">10</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "component": {
+   "line": 32,
+   "column": 8,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:name=\"CARRID\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"structureComponent\">true</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE C LENGTH 3</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "structure": {
+   "line": 32,
+   "column": 3,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PD\" adtcore:name=\"LS_S\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE TY_S</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "static_method": {
+   "line": 33,
+   "column": 13,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PLM\" adtcore:name=\"MAKE\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"level\">static</abapsource:entry><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry></abapsource:properties><abapsource:elementInfo adtcore:name=\"RO\"><abapsource:properties><abapsource:entry abapsource:key=\"paramType\">returning</abapsource:entry><abapsource:entry abapsource:key=\"optional\">true</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">true</abapsource:entry><abapsource:entry abapsource:key=\"preferred\">false</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE REF TO LCL</abapsource:entry></abapsource:properties></abapsource:elementInfo></abapsource:elementInfo>"
+  },
+  "class": {
+   "line": 33,
+   "column": 8,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PL\" adtcore:name=\"LCL\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"instantiation\">public</abapsource:entry></abapsource:properties><abapsource:documentation abapsource:rel=\"abapdoc\" abapsource:type=\"text/html\">A local class</abapsource:documentation><abapsource:elementInfo adtcore:type=\"PROG/PLM\" adtcore:name=\"MAKE\"><abapsource:properties><abapsource:entry abapsource:key=\"level\">static</abapsource:entry><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry></abapsource:properties></abapsource:elementInfo><abapsource:elementInfo adtcore:type=\"PROG/PLM\" adtcore:name=\"RUN\"><abapsource:properties><abapsource:entry abapsource:key=\"level\">instance</abapsource:entry><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry></abapsource:properties><abapsource:documentation abapsource:rel=\"abapdoc\" abapsource:type=\"text/html\">runs it</abapsource:documentation></abapsource:elementInfo><abapsource:elementInfo adtcore:type=\"PROG/PLA\" adtcore:name=\"GV_Y\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry><abapsource:entry abapsource:key=\"level\">static</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE STRING</abapsource:entry></abapsource:properties></abapsource:elementInfo><abapsource:elementInfo adtcore:type=\"PROG/PLA\" adtcore:name=\"MV_X\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry><abapsource:entry abapsource:key=\"level\">instance</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties></abapsource:elementInfo></abapsource:elementInfo>"
+  },
+  "method": {
+   "line": 34,
+   "column": 7,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PLM\" adtcore:name=\"RUN\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"level\">instance</abapsource:entry><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry></abapsource:properties><abapsource:documentation abapsource:rel=\"abapdoc\" abapsource:type=\"text/html\">runs it</abapsource:documentation><abapsource:elementInfo adtcore:name=\"IV\"><abapsource:properties><abapsource:entry abapsource:key=\"paramType\">importing</abapsource:entry><abapsource:entry abapsource:key=\"optional\">true</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">false</abapsource:entry><abapsource:entry abapsource:key=\"preferred\">false</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties><abapsource:documentation abapsource:rel=\"abapdoc\" abapsource:type=\"text/html\">the input</abapsource:documentation></abapsource:elementInfo><abapsource:elementInfo adtcore:name=\"CV\"><abapsource:properties><abapsource:entry abapsource:key=\"paramType\">changing</abapsource:entry><abapsource:entry abapsource:key=\"optional\">false</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">false</abapsource:entry><abapsource:entry abapsource:key=\"preferred\">false</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE STRING</abapsource:entry></abapsource:properties></abapsource:elementInfo><abapsource:elementInfo adtcore:name=\"RV\"><abapsource:properties><abapsource:entry abapsource:key=\"paramType\">returning</abapsource:entry><abapsource:entry abapsource:key=\"optional\">true</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">true</abapsource:entry><abapsource:entry abapsource:key=\"preferred\">false</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties></abapsource:elementInfo></abapsource:elementInfo>"
+  },
+  "parameter_in_call": {
+   "line": 34,
+   "column": 22,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:name=\"IV\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry><abapsource:entry abapsource:key=\"paramType\">importing</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">false</abapsource:entry><abapsource:entry abapsource:key=\"optional\">true</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "attribute": {
+   "line": 35,
+   "column": 7,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PLA\" adtcore:name=\"MV_X\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry><abapsource:entry abapsource:key=\"level\">instance</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "class_data": {
+   "line": 36,
+   "column": 8,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PLA\" adtcore:name=\"GV_Y\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry><abapsource:entry abapsource:key=\"level\">static</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE STRING</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "form": {
+   "line": 37,
+   "column": 11,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PU\" adtcore:name=\"DO_IT\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties/><abapsource:elementInfo adtcore:type=\"PROG/PUP\" adtcore:name=\"PV\"><abapsource:properties><abapsource:entry abapsource:key=\"paramType\">using</abapsource:entry><abapsource:entry abapsource:key=\"optional\">false</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">false</abapsource:entry><abapsource:entry abapsource:key=\"preferred\">false</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties></abapsource:elementInfo></abapsource:elementInfo>"
+  },
+  "keyword": {
+   "line": 38,
+   "column": 3,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo xmlns:abapsource=\"http://www.sap.com/adt/abapsource\"><abapsource:properties/></abapsource:elementInfo>"
+  },
+  "builtin_func": {
+   "line": 39,
+   "column": 21,
+   "status": 200,
+   "body": ""
+  },
+  "inline": {
+   "line": 39,
+   "column": 8,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PD\" adtcore:name=\"LV_INLINE\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "parameter_in_method": {
+   "line": 22,
+   "column": 10,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:name=\"IV\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry><abapsource:entry abapsource:key=\"paramType\">importing</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">false</abapsource:entry><abapsource:entry abapsource:key=\"optional\">true</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "returning_in_method": {
+   "line": 22,
+   "column": 5,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:name=\"RV\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry><abapsource:entry abapsource:key=\"paramType\">returning</abapsource:entry><abapsource:entry abapsource:key=\"byValue\">true</abapsource:entry><abapsource:entry abapsource:key=\"optional\">true</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "attr_in_method": {
+   "line": 22,
+   "column": 15,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PLA\" adtcore:name=\"MV_X\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">public</abapsource:entry><abapsource:entry abapsource:key=\"level\">instance</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE I</abapsource:entry></abapsource:properties></abapsource:elementInfo>"
+  },
+  "type": {
+   "line": 5,
+   "column": 16,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:type=\"PROG/PY\" adtcore:name=\"TY_S\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"kind\">value</abapsource:entry><abapsource:entry abapsource:key=\"abapType\"/></abapsource:properties><abapsource:elementInfo adtcore:name=\"CARRID\"><abapsource:properties><abapsource:entry abapsource:key=\"abapType\">TYPE C LENGTH 3</abapsource:entry></abapsource:properties></abapsource:elementInfo><abapsource:elementInfo adtcore:name=\"CONNID\"><abapsource:properties><abapsource:entry abapsource:key=\"abapType\">TYPE N LENGTH 4</abapsource:entry></abapsource:properties></abapsource:elementInfo></abapsource:elementInfo>"
+  },
+  "builtin_type": {
+   "line": 4,
+   "column": 19,
+   "status": 200,
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapsource:elementInfo adtcore:name=\"STRING\" xmlns:abapsource=\"http://www.sap.com/adt/abapsource\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><abapsource:properties><abapsource:entry abapsource:key=\"visibility\">local</abapsource:entry><abapsource:entry abapsource:key=\"kind\">value</abapsource:entry><abapsource:entry abapsource:key=\"abapType\">TYPE STRING</abapsource:entry></abapsource:properties><abapsource:documentation abapsource:rel=\"shorttext\" abapsource:type=\"text/plain\">Predefined type STRING</abapsource:documentation></abapsource:elementInfo>"
+  },
+  "nothing": {
+   "line": 31,
+   "column": 22,
+   "status": 200,
+   "body": ""
+  }
+ }
+}
