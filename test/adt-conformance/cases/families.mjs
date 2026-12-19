@@ -168,7 +168,7 @@ export default [
     request: {path: '/st05/trace/state', headers: {accept: '*/*'}},
     expect: {status: 200, contentType: 'application/vnd.sap.adt.perf.trace.state.v1+xml; charset=utf-8',
       body: /^<\?xml version="1\.0" encoding="utf-8"\?><ts:traceStateInstanceTable xmlns:ts="http:\/\/www\.sap\.com\/adt\/tools\/performance\/tracestate"><ts:traceStateInstance><ts:instance>[^<]+_[A-Z][A-Z0-9]{2}_00<\/ts:instance>.*<ts:traceTypes><ts:sqlOn>false<\/ts:sqlOn><ts:bufOn>false<\/ts:bufOn>.*<\/ts:traceStateInstanceTable>$/}},
-  {id: 'Y2-st05-directory', point: 'Y2', title: 'The SQL trace directory is a link to the ST05 page, as on A4H, with or without user and $top',
+  {id: 'Y2-st05-directory', point: 'Y2', title: 'The SQL trace directory is a link to the ST05 page, as on A4H; user and $top change nothing',
     request: {path: '/st05/trace/directory', query: {user: 'DEVELOPER', $top: '5'}, headers: {accept: '*/*'}},
     expect: {status: 200, contentType: 'application/vnd.sap.adt.perf.trace.directory.v1+xml; charset=utf-8',
       body: /^<\?xml version="1\.0" encoding="utf-8"\?><td:traceDirectory xmlns:td="http:\/\/www\.sap\.com\/adt\/tools\/performance\/tracedirectory"><td:uri>\/sap\/bc\/osd\/st05\/<\/td:uri><\/td:traceDirectory>$/}},

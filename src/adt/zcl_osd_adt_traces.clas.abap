@@ -110,10 +110,11 @@ CLASS zcl_osd_adt_traces IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD sql_on.
-*   A method of its own, so that a runtime which cannot compile the call
-*   loses this method and not the route. Without the destination (a system,
-*   or a host that has no ring) the state is "off", not a failure: nothing
-*   is recording, which is what the answer says.
+*   A method of its own, so only the state route depends on the call.
+*   Without the destination (a system, or a host that has no ring) the
+*   state is "off", not a failure: nothing is recording, which is what the
+*   answer says. The Go host does not compile the call: it replaces the
+*   whole TRY block with a stub that raises, so there the route dumps.
     DATA lv_on TYPE string.
     DATA lv_error TYPE string.
     DATA lv_msg TYPE c LENGTH 255.
