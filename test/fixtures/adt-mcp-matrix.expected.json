@@ -2,7 +2,7 @@
  "client": "vsp",
  "mode": "expert",
  "oracle": "a4h",
- "measured": "2026-12-16, osd vscode-stable-v0.7.3140 against an A4H 2023 container; 2026-12-17, OSD alone on main + navigation/target: six gaps now pass (where-used, call graphs, go to definition); 2026-12-18, pretty printer and its settings; 2026-12-18, code completion; 2026-12-18, ATC",
+ "measured": "2026-12-16, osd vscode-stable-v0.7.3140 against an A4H 2023 container; 2026-12-17, OSD alone on main + navigation/target: six gaps now pass (where-used, call graphs, go to definition); 2026-12-18, pretty printer and its settings; 2026-12-18, code completion; 2026-12-18, ATC; 2026-12-19, API release state",
  "verdicts": {
   "AMDPDebuggerStop": "pass",
   "AMDPGetBreakpoints": "unmeasured",
@@ -23,7 +23,7 @@
   "FindDefinition": "pass",
   "FindReferences": "pass",
   "GetAbapHelp": "pass",
-  "GetAPIReleaseState": "gap",
+  "GetAPIReleaseState": "pass",
   "GetAsyncResult": "no-fixture",
   "GetATCCustomizing": "pass",
   "GetBreakpoints": "unmeasured",

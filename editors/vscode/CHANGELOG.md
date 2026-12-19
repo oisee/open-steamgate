@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **API release state over ADT:** `apireleases/<object>` answers (vsp `GetAPIReleaseState`). An object of the tree has the C1 and C4 contracts, not released. Any other object has none.
 - **Code completion over ADT:** `codecompletion/proposal` and `/insertion` answer (vsp `CodeCompletion`, ABAP FS's completion). It offers variables and parameters in scope, components after `-`, attributes and methods after `->` and `=>`, statement keywords, and types after `TYPE`. Picking a method inserts the call with its parameters. It works on the unsaved buffer, from abaplint's scopes over the whole tree.
 - **ATC over ADT:** `atc/customizing`, `atc/worklists` and `atc/runs` answer (vsp `GetATCCustomizing`, `RunATCCheck`, ABAP FS's ATC). The checks are the tree's own abaplint rules. A finding names its rule, its priority is the rule's severity, and it points at the line.
 - **Format over ADT:** the pretty printer answers (vsp `PrettyPrint`, `GetPrettyPrinterSettings`, ABAP FS's Format). Keywords are upper case, names keep their case, and blocks are indented as on A4H. This uses abaplint's parser. The settings are kept per user.

@@ -180,6 +180,19 @@ vsp `GetATCCustomizing` and `RunATCCheck` now pass (`ZCL_OSD_ADT_ATC`): two more
 - On osgo the customizing and a new worklist answer. A run, and reading a worklist that has objects, are known gaps, because the Go store has no `ATC`.
 - vsp reads a location as `#start=line,column`, so it shows line 0 for ours, as it does for A4H's `#start=7`.
 
+## Measured, 2026-12-18: API release state
+
+vsp `GetAPIReleaseState` now passes (`ZCL_OSD_ADT_APIRELEASE`): one more pass in the expected file.
+
+- `GET /sap/bc/adt/apireleases/<object uri>` answers A4H's `ars:apiRelease`. The URI may be escaped (`%2fsap%2f…` as A4H's own links write it, `%2F` as vsp's `url.PathEscape` does) or already decoded by a front.
+- A4H answers 200 for any object, so this does too (`test/fixtures/adt-apirelease-a4h.json`, ABAP Unit `ltcl_apirelease`, byte for byte):
+  - an object this tree may change gets A4H's answer for its own `$TMP` class: the C1 and C4 contracts, not released, and what can be created;
+  - an object the tree does not have, or one it carries from a library, gets A4H's answer for an object it does not know: no contracts, nothing can be created.
+- The tree holds no release contracts of SAP's, so it claims none for SAP's names.
+- Not served: a contract's own URI (`…/c1`, `…/validationrun`), and creating or changing a contract.
+- Only a class is measured. Every other type gets a class's behaviour and contracts, which is a guess: A4H very likely answers a program or a CDS view differently.
+- A URI whose collection this system does not know is a 404. A4H answers 200 for anything.
+
 ## Next
 
 - Values for the 26 no-fixture tools: a table, a CDS view, a function group,
