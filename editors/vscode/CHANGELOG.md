@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Traces over ADT:** `st05/trace/state`, `st05/trace/directory` and `runtime/traces/abaptraces` answer (vsp `GetSQLTraceState`, `ListSQLTraces`, `ListTraces`). The state shows whether the SQL trace ring is on. The directory links to the ST05 page. The ABAP trace list is empty.
 - **API release state over ADT:** `apireleases/<object>` answers (vsp `GetAPIReleaseState`). An object of the tree has the C1 and C4 contracts, not released. Any other object has none.
 - **Code completion over ADT:** `codecompletion/proposal` and `/insertion` answer (vsp `CodeCompletion`, ABAP FS's completion). It offers variables and parameters in scope, components after `-`, attributes and methods after `->` and `=>`, statement keywords, and types after `TYPE`. Picking a method inserts the call with its parameters. It works on the unsaved buffer, from abaplint's scopes over the whole tree.
 - **ATC over ADT:** `atc/customizing`, `atc/worklists` and `atc/runs` answer (vsp `GetATCCustomizing`, `RunATCCheck`, ABAP FS's ATC). The checks are the tree's own abaplint rules. A finding names its rule, its priority is the rule's severity, and it points at the line.

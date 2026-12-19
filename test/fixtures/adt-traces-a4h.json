@@ -1,0 +1,33 @@
+{
+ "measured": "2026-12-19, A4H 2023, GET with Accept */* (state, directory) and application/atom+xml (abaptraces). The host is replaced by vhost, every time stamp by 2000-01-01T00:00:00Z, and the system_id part of the directory URI is dropped; the rest is A4H byte for byte. The directory and abaptraces answer the same with ?user=..&$top=.. as without.",
+ "state": {
+  "path": "/sap/bc/adt/st05/trace/state",
+  "status": 200,
+  "contentType": "application/vnd.sap.adt.perf.trace.state.v1+xml; charset=utf-8",
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><ts:traceStateInstanceTable xmlns:ts=\"http://www.sap.com/adt/tools/performance/tracestate\"><ts:traceStateInstance><ts:instance>vhost_A4H_00</ts:instance><ts:host>vhost</ts:host><ts:isLocal>true</ts:isLocal><ts:isSelected>false</ts:isSelected><ts:modificationUser/><ts:modificationDateTime>2000-01-01T00:00:00Z</ts:modificationDateTime><ts:traceTypes><ts:sqlOn>false</ts:sqlOn><ts:bufOn>false</ts:bufOn><ts:enqOn>false</ts:enqOn><ts:rfcOn>false</ts:rfcOn><ts:httpOn>false</ts:httpOn><ts:apcOn>false</ts:apcOn><ts:amcOn>false</ts:amcOn><ts:authOn>false</ts:authOn></ts:traceTypes><ts:traceProperties><ts:includeMissingTableNameOn>false</ts:includeMissingTableNameOn><ts:authErrorsOnly>false</ts:authErrorsOnly><ts:stackTraceOn>false</ts:stackTraceOn><ts:includedTables/><ts:excludedTables/></ts:traceProperties><ts:traceFilter><ts:traceUser/><ts:transactionCode/><ts:program/><ts:rfcFunction/><ts:url/><ts:wpId/></ts:traceFilter></ts:traceStateInstance></ts:traceStateInstanceTable>"
+ },
+ "directory": {
+  "path": "/sap/bc/adt/st05/trace/directory",
+  "status": 200,
+  "contentType": "application/vnd.sap.adt.perf.trace.directory.v1+xml; charset=utf-8",
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><td:traceDirectory xmlns:td=\"http://www.sap.com/adt/tools/performance/tracedirectory\"><td:uri>http://vhost:50000/sap/bc/stmc/ui5/?sap-client=001&amp;sap-language=EN#domain_id=AS_ABAP&amp;navigation_id=SQL_TRACE_ANALYSIS</td:uri></td:traceDirectory>"
+ },
+ "abaptraces": {
+  "path": "/sap/bc/adt/runtime/traces/abaptraces",
+  "status": 200,
+  "contentType": "application/atom+xml;type=feed",
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><atom:feed xmlns:atom=\"http://www.w3.org/2005/Atom\"><atom:author><atom:name>SAP AG</atom:name></atom:author><atom:contributor><atom:name>A4H</atom:name></atom:contributor><atom:title>ABAP Traces in A4H</atom:title><atom:updated>2000-01-01T00:00:00Z</atom:updated></atom:feed>"
+ },
+ "requests": {
+  "path": "/sap/bc/adt/runtime/traces/abaptraces/requests",
+  "status": 200,
+  "contentType": "application/atom+xml;type=feed",
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><atom:feed xmlns:atom=\"http://www.w3.org/2005/Atom\"><atom:contributor trc:role=\"orgination\" xmlns:trc=\"http://www.sap.com/adt/runtime/traces/abaptraces\"><atom:name>A4H</atom:name></atom:contributor><atom:title>ABAP Trace Requests A4H</atom:title><atom:updated>2000-01-01T00:00:00Z</atom:updated></atom:feed>"
+ },
+ "parameters": {
+  "path": "/sap/bc/adt/runtime/traces/abaptraces/parameters",
+  "status": 405,
+  "contentType": "application/xml",
+  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><exc:exception xmlns:exc=\"http://www.sap.com/abapxml/types/communicationframework\"><namespace id=\"com.sap.adt\"/><type id=\"ExceptionMethodNotSupported\"/><message lang=\"EN\">Resource controller does not support method GET</message><localizedMessage lang=\"EN\">Resource controller does not support method GET</localizedMessage><properties><entry key=\"T100KEY-ID\">SADT_RESOURCE</entry><entry key=\"T100KEY-NO\">010</entry><entry key=\"T100KEY-V1\">GET</entry></properties></exc:exception>"
+ }
+}

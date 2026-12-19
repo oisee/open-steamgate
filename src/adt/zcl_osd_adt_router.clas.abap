@@ -293,6 +293,17 @@ CLASS zcl_osd_adt_router IMPLEMENTATION.
 *   API release state: own objects not released, the rest unknown
     add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/apireleases/*`
       iv_handler = `ZCL_OSD_ADT_APIRELEASE` CHANGING ct_routes = rt_routes ).
+*   traces: the SQL trace ring's switch, the ST05 page, no ABAP traces
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/st05/trace/state`
+      iv_handler = `ZCL_OSD_ADT_TRACES` CHANGING ct_routes = rt_routes ).
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/st05/trace/directory`
+      iv_handler = `ZCL_OSD_ADT_TRACES` CHANGING ct_routes = rt_routes ).
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/runtime/traces/abaptraces`
+      iv_handler = `ZCL_OSD_ADT_TRACES` CHANGING ct_routes = rt_routes ).
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/runtime/traces/abaptraces/requests`
+      iv_handler = `ZCL_OSD_ADT_TRACES` CHANGING ct_routes = rt_routes ).
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/runtime/traces/abaptraces/parameters`
+      iv_handler = `ZCL_OSD_ADT_TRACES` CHANGING ct_routes = rt_routes ).
 *   code completion: the host's COMPLETE, over abaplint's scopes
     add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/abapsource/codecompletion/proposal`
       iv_handler = `ZCL_OSD_ADT_CODECOMPLETION` CHANGING ct_routes = rt_routes ).
