@@ -290,6 +290,9 @@ CLASS zcl_osd_adt_router IMPLEMENTATION.
       iv_handler = `ZCL_OSD_ADT_PRETTYPRINTER` CHANGING ct_routes = rt_routes ).
     add( EXPORTING iv_method = `PUT` iv_pattern = `/sap/bc/adt/abapsource/prettyprinter/settings`
       iv_handler = `ZCL_OSD_ADT_PRETTYPRINTER` CHANGING ct_routes = rt_routes ).
+*   API release state: own objects not released, the rest unknown
+    add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/apireleases/*`
+      iv_handler = `ZCL_OSD_ADT_APIRELEASE` CHANGING ct_routes = rt_routes ).
 *   code completion: the host's COMPLETE, over abaplint's scopes
     add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/abapsource/codecompletion/proposal`
       iv_handler = `ZCL_OSD_ADT_CODECOMPLETION` CHANGING ct_routes = rt_routes ).
