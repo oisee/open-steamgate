@@ -1,6 +1,6 @@
 "! ADT API release state (Clean Core), as A4H answers it (measured
 "! 2026-12-18, test/fixtures/adt-apirelease-a4h.json):
-"!   GET /sap/bc/adt/apireleases/<object uri, escaped or not>
+"!   GET /sap/bc/adt/apireleases/<object uri, escaped (vsp: %2F) or not>
 "! A4H answers 200 for any object: its behaviour (which contracts can be
 "! created) and, for an object it has, the C1 and C4 contracts with their
 "! state. Here an object of this tree that the tree may change is like
@@ -12,8 +12,9 @@
 CLASS zcl_osd_adt_apirelease DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES zif_osd_adt_route.
-    "! the object URI in the path after apireleases/: escaped (%2fsap...)
-    "! or as vsp sends it (/sap/...), a fragment or query dropped
+    "! the object URI in the path after apireleases/: escaped (%2fsap... as
+    "! A4H's links write it, %2Fsap... as vsp sends it) or already decoded
+    "! by a front, a fragment or query dropped
     CLASS-METHODS object_uri IMPORTING iv_path TYPE string RETURNING VALUE(rv_uri) TYPE string.
     "! A4H's document; iv_own: the contracts of an object of this system
     CLASS-METHODS document IMPORTING iv_uri TYPE string iv_type TYPE string iv_name TYPE string
@@ -108,6 +109,10 @@ CLASS zcl_osd_adt_apirelease IMPLEMENTATION.
     DATA lv_c4 TYPE string.
     DATA lv_type TYPE string.
     lv_type = iv_type.
+*   the transport key names the TADIR type: a structure is a TABL
+    IF lv_type = `STRU`.
+      lv_type = `TABL`.
+    ENDIF.
     IF strlen( lv_type ) > 4.
       lv_type = lv_type(4).
     ENDIF.
@@ -141,6 +146,8 @@ CLASS zcl_osd_adt_apirelease IMPLEMENTATION.
     DATA ls_object TYPE zcl_osd_adt_host=>ty_object.
     DATA lv_own TYPE abap_bool.
     DATA lx_error TYPE REF TO zcx_osd_adt.
+    DATA lv_name TYPE string.
+    DATA lv_offset TYPE i.
     lv_uri = object_uri( is_request-path ).
     ls_ref = zcl_osd_adt_types=>object_from_uri( lv_uri ).
     IF lv_uri IS INITIAL OR ls_ref-found = abap_false OR ls_ref-ok = abap_false.
@@ -148,8 +155,15 @@ CLASS zcl_osd_adt_apirelease IMPLEMENTATION.
       RAISE EXCEPTION lx_error.
     ENDIF.
 *   a contract's own URI (<object>/c1, .../validationrun) is not served: a
-*   slash in a name that is not a namespace's
-    IF ls_ref-name CA `/` AND ls_ref-name(1) <> `/`.
+*   slash in a name past its namespace (/NS/NAME has two)
+    lv_name = ls_ref-name.
+    IF lv_name(1) = `/`.
+      FIND FIRST OCCURRENCE OF `/` IN substring( val = lv_name off = 1 ) MATCH OFFSET lv_offset.
+      IF sy-subrc = 0.
+        lv_name = substring( val = lv_name off = lv_offset + 2 ).
+      ENDIF.
+    ENDIF.
+    IF lv_name CA `/`.
       lx_error = zcx_osd_adt=>not_found( |API release state of { lv_uri }| ).
       RAISE EXCEPTION lx_error.
     ENDIF.

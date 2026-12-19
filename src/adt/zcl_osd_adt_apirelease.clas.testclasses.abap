@@ -57,7 +57,8 @@ CLASS ltcl_apirelease IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD uris.
-*   escaped, as A4H's own links write it, and as vsp sends it
+*   escaped as A4H's links write it, already decoded by a front, and as vsp
+*   sends it (url.PathEscape: %2F)
     cl_abap_unit_assert=>assert_equals( exp = `/sap/bc/adt/oo/classes/zcl_x`
       act = zcl_osd_adt_apirelease=>object_uri( `/sap/bc/adt/apireleases/%2fsap%2fbc%2fadt%2foo%2fclasses%2fzcl_x` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `/sap/bc/adt/oo/classes/zcl_x`

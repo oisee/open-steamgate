@@ -77,7 +77,7 @@
   "K5-completion-parameter": "known-gap: completion is the host's COMPLETE command (abaplint scopes), which the Go store does not have",
   "K6-completion-insertion": "known-gap: completion is the host's COMPLETE command (abaplint scopes), which the Go store does not have",
   "S1-apirelease-own": "pass",
-  "S2-apirelease-unescaped": "pass",
+  "S2-apirelease-vsp": "pass",
   "S3-apirelease-unknown": "pass",
   "Q1-atc-customizing": "pass",
   "Q2-atc-worklist": "pass",
