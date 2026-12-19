@@ -50,6 +50,11 @@ const elementinfo = (line, column) => ({method: 'POST', path: '/abapsource/codec
   query: {uri: `${demo}/source/main#start=${line},${column}`},
   headers: {'content-type': 'text/plain', accept: 'application/*'}, body: buffer});
 const hover = /application\/vnd\.sap\.adt\.elementinfo\+xml/;
+// the type hierarchy reads the stored source (A4H reads the saved one), so
+// the positions are the demo class as the tree holds it, whatever the body
+const typehierarchy = (line, column, type) => ({method: 'POST', path: '/abapsource/typehierarchy',
+  query: {uri: `${demo}/source/main#start=${line},${column}`, type},
+  headers: {'content-type': 'text/plain', accept: 'application/*'}, body: buffer});
 const pretty = {method: 'POST', path: '/abapsource/prettyprinter',
   headers: {'content-type': 'text/plain', accept: 'text/plain'}};
 export default [
@@ -177,6 +182,15 @@ export default [
   {id: 'T3-elementinfo-keyword', point: 'T3', title: 'Element info on a keyword is empty properties without the adtcore namespace, as A4H',
     request: elementinfo(10, 3),
     expect: {status: 200, body: /^<\?xml version="1\.0" encoding="utf-8"\?><abapsource:elementInfo xmlns:abapsource="http:\/\/www\.sap\.com\/adt\/abapsource"><abapsource:properties\/><\/abapsource:elementInfo>$/}},
+  {id: 'Z1-typehierarchy-super', point: 'Z1', title: 'Type hierarchy superTypes of the demo class: the class, then its interface hung under it',
+    request: typehierarchy(1, 7, 'superTypes'),
+    expect: {status: 200, body: /^<\?xml version="1\.0" encoding="utf-8"\?><hierarchy:info xmlns:hierarchy="http:\/\/www\.sap\.com\/adt\/core\/hierarchy"><origin typeName="ZCL_ZOSD_TEST_DEMO" methodName=""\/><entries><entry adtcore:uri="\/sap\/bc\/adt\/oo\/classes\/zcl_zosd_test_demo\/source\/main#start=1,6" adtcore:type="CLAS\/OC" adtcore:name="ZCL_ZOSD_TEST_DEMO" hasDefOrImpl="true" [^>]*><package_ref [^>]*\/><\/entry><entry adtcore:uri="\/sap\/bc\/adt\/oo\/interfaces\/zif_zosd_test_greeter\/source\/main#start=1,10" adtcore:type="INTF\/OI" adtcore:name="ZIF_ZOSD_TEST_GREETER" adtcore:parentUri="\/sap\/bc\/adt\/oo\/classes\/zcl_zosd_test_demo\/source\/main#start=1,6"/}},
+  {id: 'Z2-typehierarchy-sub', point: 'Z2', title: 'Type hierarchy subTypes of the demo class: only the class, nothing inherits from it',
+    request: typehierarchy(1, 7, 'subTypes'),
+    expect: {status: 200, body: /<origin typeName="ZCL_ZOSD_TEST_DEMO" methodName=""\/><entries><entry [^>]*adtcore:name="ZCL_ZOSD_TEST_DEMO" hasDefOrImpl="true" [^>]*><package_ref [^>]*\/><\/entry><\/entries>/}},
+  {id: 'Z3-typehierarchy-keyword', point: 'Z3', title: 'Type hierarchy on a keyword is 200 with an empty body, as A4H',
+    request: typehierarchy(1, 1, 'superTypes'),
+    expect: {status: 200, body: /^$/}},
   {id: 'Q1-atc-customizing', point: 'Q1', title: 'ATC customizing names the check variant and the exemption reasons',
     request: {path: '/atc/customizing', headers: {accept: 'application/xml, application/vnd.sap.atc.customizing-v1+xml'}},
     expect: {status: 200, body: /<property name="systemCheckVariant" value="OSD_ABAPLINT"\/>.*<reason id="FPOS"/}},

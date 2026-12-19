@@ -4,6 +4,7 @@
     "test/adt-prettyprinter.mjs",
     "test/adt-codecompletion.mjs",
     "test/adt-elementinfo.mjs",
+    "test/adt-typehierarchy.mjs",
     "test/adt-atc.mjs",
     "test/adt-aunit-conformance-x2.mjs",
     "test/adt-abap-a10.mjs",

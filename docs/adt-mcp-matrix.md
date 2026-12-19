@@ -176,6 +176,20 @@ ABAP FS's `editor.elementinfo` now passes.
 - Not measured: the kinds in a class or interface source. `CLAS/OC`, `INTF/OI`, `CLAS/OM`, `CLAS/OA` and `CLAS/OT` (and `PROG/PN` for a local interface) are guesses, listed in the module.
 - On osgo element info is a known gap: the Go store has no `ELEMENTINFO`.
 
+### Type hierarchy
+
+ABAP FS's `editor.typehierarchy` now passes.
+
+- `POST /sap/bc/adt/abapsource/typehierarchy?uri=<source>#start=l,c&type=superTypes|subTypes` answers one `hierarchy:info`: an `origin` (the type, and `methodName` on a method) and the entries, the origin first and every other with the `parentUri` of the entry it hangs under. An entry points at the name in its definition, `#start=line,column` with the column 0-based; a local class is `CLAS/OCL`, a local interface `CLAS/ON`, named `LCL_A (PROGRAM)`; `package_ref` is the object's package from the tree.
+- `superTypes` is the superclass chain with each class's interfaces hung under the class that implements them; `subTypes` the subclasses and, for an interface, the classes implementing it with their subclasses below them. The order is a stack's: a node's neighbours are pushed in the order they are defined and taken last first, so of two subclasses the later one comes first, each followed by its own subclasses.
+- On a method the entries point at each class's `METHOD` block; a subclass that does not redefine it points at its class definition without `hasDefOrImpl`, and an interface above that lacks the method points at the method's first declaration.
+- A keyword, the program name, or anything not a type or a method is 200 with an empty body. A4H sends no content type, and neither does this.
+- A4H reads the saved source, not the body: the same queries on a source that was not saved answered empty every time. So the route reads the tree's stored source; the body is taken only for an object the tree does not hold.
+- The names and relations come from the host's `TYPEHIER` command (`tools/osd-typehierarchy.mjs`) over abaplint's file information of the whole tree (definitions, `INHERITING FROM`, `INTERFACES`, `METHODS`, the `METHOD` blocks); what the cursor is on comes from abaplint's lookup, and a method's own name in `METHODS` (also a `REDEFINITION`) or `METHOD` is found by the module.
+- Measured against A4H on 10 cursor positions in a program with a local interface and four local classes, each in both directions (`test/fixtures/adt-typehierarchy-a4h.json`): all 20 are byte-equal.
+- Not measured, so guesses listed in the module: global classes and interfaces (`CLAS/OC`, `INTF/OI`, the name without brackets, the object's own source URI), a class with a superclass and interfaces at once, interfaces including interfaces, local classes of a global class, abstract and interface methods, and the order between local and global subtypes.
+- On osgo the type hierarchy is a known gap: the Go store has no `TYPEHIER`.
+
 ## Measured, 2026-12-18: ATC
 
 vsp `GetATCCustomizing` and `RunATCCheck` now pass (`ZCL_OSD_ADT_ATC`): two more passes in the expected file.

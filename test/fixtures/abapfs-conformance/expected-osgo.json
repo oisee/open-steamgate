@@ -135,7 +135,7 @@
     "editor.typehierarchy": {
       "status": "MISSING",
       "feature": "Type hierarchy",
-      "reason": "POST /sap/bc/adt/abapsource/typehierarchy is not served by ABAP here."
+      "reason": "The type hierarchy is the host's TYPEHIER command (abaplint's file information over Node); the Go store has none."
     },
     "versions.list": {
       "status": "PASS",

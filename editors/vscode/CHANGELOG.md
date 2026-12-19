@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **API release state over ADT:** `apireleases/<object>` answers (vsp `GetAPIReleaseState`). An object of the tree has the C1 and C4 contracts, not released. Any other object has none.
+- **Type hierarchy over ADT:** `abapsource/typehierarchy` answers (ABAP FS's type hierarchy): the supertypes or subtypes of the class or interface under the cursor, and on a method the classes that implement it, as A4H answers them. Like A4H it reads the saved source, not the editor's buffer.
 - **Hover over ADT:** `codecompletion/elementinfo` answers (ABAP FS's hover): the name's kind, type, ABAP Doc and members (a method's parameters, a class's methods and attributes), as A4H answers them, on the unsaved buffer.
 - **Code completion over ADT:** `codecompletion/proposal` and `/insertion` answer (vsp `CodeCompletion`, ABAP FS's completion). It offers variables and parameters in scope, components after `-`, attributes and methods after `->` and `=>`, statement keywords, and types after `TYPE`. Picking a method inserts the call with its parameters. It works on the unsaved buffer, from abaplint's scopes over the whole tree.
 - **ATC over ADT:** `atc/customizing`, `atc/worklists` and `atc/runs` answer (vsp `GetATCCustomizing`, `RunATCCheck`, ABAP FS's ATC). The checks are the tree's own abaplint rules. A finding names its rule, its priority is the rule's severity, and it points at the line.
