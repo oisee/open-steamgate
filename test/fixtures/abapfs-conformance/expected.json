@@ -114,7 +114,7 @@
       "feature": "Where-used / find references"
     },
     "editor.completion": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "Code completion"
     },
     "editor.definition": {
