@@ -125,7 +125,7 @@
     "editor.elementinfo": {
       "status": "MISSING",
       "feature": "Hover (completion elementinfo)",
-      "reason": "POST /sap/bc/adt/abapsource/codecompletion/elementinfo is not served by ABAP here."
+      "reason": "Element info is the host's ELEMENTINFO command (abaplint's lookup over Node); the Go store has none."
     },
     "editor.prettyprinter": {
       "status": "MISSING",

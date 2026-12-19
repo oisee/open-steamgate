@@ -132,9 +132,12 @@ which is the form the pinned client parses). What is left, and why:
 
 | Scenario | osgo | Node | Why |
 |---|---|---|---|
-| `editor.completion`, `editor.elementinfo`, `editor.definition`, `editor.typehierarchy`, `editor.prettyprinter` | MISSING | MISSING | Route not served on either host. An empty proposal list, an empty hierarchy or an identity pretty printer would be well-formed and false: the user would read "no proposals" or "already formatted" where the system has simply not looked. These need the compiler's symbol table in the request's step and are not stubbed. |
+| `editor.completion`, `editor.elementinfo`, `editor.prettyprinter` | MISSING | PASS | Served by the host's abaplint (store commands COMPLETE, ELEMENTINFO, PRETTY); the Go store has none of them. |
+| `editor.definition` | PASS | PASS | Navigation is ABAP (`ZCL_OSD_ADT_NAVIGATION`). |
+| `editor.typehierarchy` | MISSING | MISSING | Route not served. |
 | `transport.userTransports`, `transport.configurations` | MISSING | MISSING | Route not served: there is no CTS (`transport.check` answers "no transport needed" and passes). An empty `tm:root` would be true, but discovery does not advertise the CTS workspace, so ABAP-FS never asks; the kit asks directly. Left unserved rather than serving a view of a transport system that does not exist. |
-| `atc.customizing`, `atc.run` | MISSING | MISSING | Route not served: no ATC. A run that answers zero findings without having checked would be a lie. |
+| `atc.customizing` | PASS | PASS | Served by ABAP (`ZCL_OSD_ADT_ATC`). |
+| `atc.run` | MISSING | PASS | The checks are the host's ATC command (abaplint rules); the Go store has none. |
 | `debugger.breakpoints` | MISSING | MISSING | Route not served: no ADT debugger; a breakpoint that nothing will hit is not set. |
 
 So no scenario Node serves is MISSING on osgo, and every MISSING is a route

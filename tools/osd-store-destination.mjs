@@ -41,7 +41,7 @@ export async function segwRegistrationsOf(store) {
 // TOKENS was one more until 2026-09-25: the editor colours in ABAP now
 // (ZCL_OSD_ABAP_TOKENS, a word list), the same on every host, so the one
 // command that needed a parse per display is gone (host-tools review S1/C2)
-export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH", "PRETTY", "ATC", "COMPLETE"];
+export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH", "PRETTY", "ATC", "COMPLETE", "ELEMENTINFO"];
 
 /** What this host can do, as the screen asks it (CAPABILITIES, EV_NOTE):
  *  the editor draws a button only for a command named here. Node holds the
@@ -260,6 +260,17 @@ export class StoreDestination {
             filename, withFile, patternKey: input.patternKey};
           if (input.mode === "insertion") return {EV_SOURCE: await insertion(request)};
           return {EV_SOURCE: proposalXml(await proposals(request))};
+        }
+        case "ELEMENTINFO": {
+          // ADT element info (the editor's hover): the XML A4H answers for
+          // the name at the position, "" for none
+          let input;
+          try { input = JSON.parse(givenText(signature, "IV_JSON") || "{}"); } catch { return refusal("invalid ELEMENTINFO input", "NOT_SUPPORTED"); }
+          const {inStore} = await import("./osd-complete.mjs");
+          const {elementInfo} = await import("./osd-elementinfo.mjs");
+          const {filename, withFile} = await inStore(store, type, name, givenText(signature, "IV_INCLUDE") || "main");
+          return {EV_SOURCE: await elementInfo({source: givenText(signature, "IV_SOURCE"), line: Number(input.line),
+            column: Number(input.column), filename, withFile})};
         }
         case "CHECKRUN": {
           const {checkRunReport} = await import("./adt-checkrun.mjs");
