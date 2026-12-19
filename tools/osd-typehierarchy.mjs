@@ -52,8 +52,12 @@
 // program's INCLUDE (named after the program, the include's URI, the
 // include's package); abstract methods (the declaration stands in for the
 // implementation); a type parameter other than the two (subTypes, origin
-// first); the order between local and global subtypes (locals in source
-// order, then globals by name, as one list).
+// first); the order between local and global neighbours: one list, locals
+// in source order then globals by name A to Z, taken from the end, so
+// globals come first by name Z to A, then locals last-defined first; the
+// type parameter compared without case; local types in a program's
+// INCLUDE, also one reached from inside a sibling include (walked from the
+// main program, the first by name, and named after it).
 import * as abaplint from "@abaplint/core";
 import {LSPLookup} from "@abaplint/core/build/src/lsp/_lookup.js";
 import {LSPUtils} from "@abaplint/core/build/src/lsp/_lsp_utils.js";
@@ -107,24 +111,26 @@ function typesOf(registry, object, request) {
     for (const def of info.listInterfaceDefinitions()) list.push({kind: "interface", def, file, owner: ownerObject, order: index});
   };
   // the object's files, and for a program the includes it names, followed
-  // into their own includes (the tree holds them as programs of their own)
+  // into their own includes (the tree holds them as programs of their own);
+  // an include is walked from its main program, so its siblings are seen
+  const main = mainProgramOf(registry, object);
   const files = [];
   const visit = (obj, guard) => {
     for (const file of obj?.getABAPFiles?.() ?? []) {
       if (bases.has(file.getFilename())) continue;
       bases.set(file.getFilename(), obj === object
         ? (file.getFilename() === request.filename ? request.uri : fileObject(file.getFilename())?.uri ?? request.uri)
-        : `/sap/bc/adt/programs/includes/${component(obj.getName())}/source/main`);
+        : obj === main ? `/sap/bc/adt/programs/programs/${component(obj.getName())}/source/main`
+          : `/sap/bc/adt/programs/includes/${component(obj.getName())}/source/main`);
       files.push([file, obj]);
       if (obj.getType() !== "PROG" || guard > 50) continue;
-      for (const st of file.getStatements()) {
-        if (!(st.get() instanceof abaplint.Statements.Include)) continue;
-        const name = /^INCLUDE\s+([^\s.]+)/i.exec(st.concatTokens())?.[1];
-        const include = name === undefined ? undefined : registry.getObject("PROG", upper(name));
+      for (const name of includesOf(file)) {
+        const include = name === "" ? undefined : registry.getObject("PROG", name);
         if (include !== undefined) visit(include, guard + 1);
       }
     }
   };
+  visit(main, 0);
   visit(object, 0);
   for (const [file, obj] of files) add(local, file, obj);
   for (const other of registry.getObjects()) {
@@ -153,7 +159,38 @@ function typesOf(registry, object, request) {
     .sort((a, b) => (upper(a.def.name) < upper(b.def.name) ? -1 : upper(a.def.name) > upper(b.def.name) ? 1 : compare(a, b)));
   const all = [...local, ...globals];
   for (const t of all) t.global = t.def.isGlobal === true;
-  return {local, globals, all, bases};
+  return {local, globals, all, bases, context: upper((main ?? object)?.getName?.() ?? request.name)};
+}
+
+const includesOf = (file) => file.getStatements().filter((st) => st.get() instanceof abaplint.Statements.Include)
+  .map((st) => upper(/^INCLUDE\s+([^\s.]+)/i.exec(st.concatTokens())?.[1] ?? ""));
+
+// the main program an include belongs to: the programs that name it in an
+// INCLUDE, up through includes of includes, the first by name that is not an
+// include itself; the object itself when it is none or nothing names it
+function mainProgramOf(registry, object) {
+  if (object?.getType?.() !== "PROG" || object.isInclude?.() !== true) return object;
+  const includers = new Map();
+  for (const other of registry.getObjects()) {
+    if (other.getType() !== "PROG" || other === object) continue;
+    for (const file of other.getABAPFiles?.() ?? []) for (const name of includesOf(file)) {
+      if (!includers.has(name)) includers.set(name, []);
+      includers.get(name).push(other);
+    }
+  }
+  const mains = [];
+  const seen = new Set([object]);
+  const up = [object];
+  while (up.length > 0) {
+    for (const by of includers.get(upper(up.shift().getName())) ?? []) {
+      if (seen.has(by)) continue;
+      seen.add(by);
+      if (by.isInclude?.() === true) up.push(by);
+      else mains.push(by);
+    }
+  }
+  mains.sort((a, b) => (a.getName() < b.getName() ? -1 : 1));
+  return mains[0] ?? object;
 }
 
 // a name as seen from a type: its own object's locals first, then the globals
@@ -241,6 +278,19 @@ function receiverOf(cursor, registry, object, types, resolve, found) {
   return {...found, type};
 }
 
+const definedAt = (types, id) => types.all.find((t) => t.def.identifier.getFilename() === id.getFilename()
+  && t.def.identifier.getStart().equals(id.getStart()));
+
+// the cursor on a type's own name in its definition (also in an include,
+// where abaplint's lookup has no program around it)
+function typeAt(types, filename, line, column) {
+  return types.all.find((t) => {
+    const identifier = t.def.identifier;
+    return identifier.getFilename() === filename && identifier.getStart().getRow() === line
+      && column >= identifier.getStart().getCol() - 1 && column <= identifier.getEnd().getCol() - 1;
+  });
+}
+
 // the cursor on a method's own name in METHODS (also a REDEFINITION, which
 // abaplint's lookup does not resolve) or in METHOD: that class's method;
 // METHOD lif~m is the interface's method, and the interface is the origin
@@ -293,12 +343,11 @@ function uriOf(identifier, request, bases) {
 // a local type is named after the request's object, also when it sits in
 // an include (a guess: no include was measured); its package is that of the
 // object whose file holds it
-function described(t, request, object) {
+function described(t, request, context) {
   const owner = fileObject(t.file.getFilename());
   const objectName = upper(t.owner?.getName?.() ?? owner?.name ?? request.name);
   const objectType = t.owner?.getType?.() ?? owner?.type ?? request.type;
   if (t.global) return {code: t.kind === "class" ? "CLAS/OC" : "INTF/OI", name: upper(t.def.name), objectType, objectName};
-  const context = upper(object?.getName?.() ?? objectName);
   return {code: t.kind === "class" ? "CLAS/OCL" : "CLAS/ON", name: `${upper(t.def.name)} (${context})`, objectType, objectName};
 }
 
@@ -322,7 +371,10 @@ function hierarchyXml(origin, methodName, entries) {
 // request's source URI without #start), type, name (the object),
 // packageOf(type, name)}; answers the XML, "" for nothing
 export async function typeHierarchy(request) {
-  const superTypes = request.direction === "superTypes";
+  // compared without case (nothing measured either way); "" (also an
+  // explicit empty type=) is the request without a type
+  const direction = String(request.direction ?? "").toLowerCase();
+  const superTypes = direction === "supertypes";
   const repaired = repair(String(request.source), request.filename, request.line, request.column);
   if (repaired === undefined) return "";
   const packageOf = request.packageOf ?? (() => "$TMP");
@@ -339,9 +391,13 @@ export async function typeHierarchy(request) {
     let declaredIn;
     const at = methodAt(types, resolve, request.filename, request.line, repaired.column);
     if (at !== undefined) ({type: origin, method, declaredIn} = at);
-    else if (id instanceof Types.ClassDefinition || id instanceof Types.InterfaceDefinition) {
-      origin = types.all.find((t) => t.def.identifier.getFilename() === id.getFilename()
-        && t.def.identifier.getStart().equals(id.getStart())) ?? resolve({global: false}, id.getName());
+    else if (typeAt(types, request.filename, request.line, repaired.column) !== undefined) {
+      origin = typeAt(types, request.filename, request.line, repaired.column);
+    } else if (id instanceof Types.ClassDefinition || id instanceof Types.InterfaceDefinition
+      || (id !== undefined && !(id instanceof Types.MethodDefinition) && definedAt(types, id) !== undefined)) {
+      // a global class or interface at TYPE REF TO is a plain Identifier at
+      // its definition in the object's file
+      origin = definedAt(types, id) ?? resolve({global: false}, id.getName());
     } else if (id instanceof Types.MethodDefinition) {
       const owner = methodOwner(id, types);
       if (owner !== undefined) ({type: origin, method, declaredIn} = receiverOf(cursor, registry, object, types, resolve, owner));
@@ -374,12 +430,12 @@ export async function typeHierarchy(request) {
         } else hasDefOrImpl = superTypes;
       }
       uris.set(node, uri);
-      const d = described(t, request, object);
+      const d = described(t, request, types.context);
       entries.push(entryXml({uri, code: d.code, name: d.name, parentUri: node.parent === undefined ? undefined : uris.get(node.parent),
         hasDefOrImpl, pkg: packageOf(d.objectType, d.objectName) ?? "$TMP"}));
     }
     // a request without a type is answered as subTypes, the origin last
-    if (request.direction === "" || request.direction === undefined) entries.push(entries.shift());
+    if (direction === "") entries.push(entries.shift());
     return hierarchyXml(origin.def.name, method?.name ?? "", entries);
   });
 }

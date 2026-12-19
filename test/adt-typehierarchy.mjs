@@ -118,6 +118,52 @@ describe("ADT type hierarchy (this tree's own cases)", () => {
     expect(names(got)).to.deep.equal(["LCL_B", "LCL_A"]);
     expect(got).to.include(`adtcore:uri="/sap/bc/adt/programs/includes/zr_cls/source/main#start=3,6" adtcore:type="CLAS/OCL" adtcore:name="LCL_B (ZR)"`);
   });
+  const incl = (name) => [`${name}.prog.xml`, `<?xml version="1.0" encoding="utf-8"?><abapGit version="v1.0.0" serializer="LCL_OBJECT_PROG" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><PROGDIR><NAME>${name.toUpperCase()}</NAME><SUBC>I</SUBC></PROGDIR></asx:values></asx:abap></abapGit>`];
+  const globalRoot = [["zcl_root.clas.abap", "CLASS zcl_root DEFINITION PUBLIC.\nENDCLASS.\nCLASS zcl_root IMPLEMENTATION.\nENDCLASS."],
+    ["zcl_a.clas.abap", "CLASS zcl_a DEFINITION PUBLIC INHERITING FROM zcl_root.\nENDCLASS.\nCLASS zcl_a IMPLEMENTATION.\nENDCLASS."],
+    ["zcl_b.clas.abap", "CLASS zcl_b DEFINITION PUBLIC INHERITING FROM zcl_root.\nENDCLASS.\nCLASS zcl_b IMPLEMENTATION.\nENDCLASS."],
+    ["zif_root.intf.abap", "INTERFACE zif_root PUBLIC.\nENDINTERFACE."]];
+  const globalNames = (xml) => [...xml.matchAll(/adtcore:name="([A-Z_0-9]+)(?: \([A-Z_0-9]+\))?"/g)].map((m) => m[1]);
+  it("critic 2: a global class and a global interface at TYPE REF TO are the origin", async () => {
+    const main = "REPORT z.\nDATA lo TYPE REF TO @@zcl_root.";
+    const got = await at(main, "superTypes", "z.prog.abap", files([["z.prog.abap", main.replace("@@", "")], ...globalRoot]));
+    expect(got).to.include(`<origin typeName="ZCL_ROOT" methodName=""/><entries><entry adtcore:uri="/sap/bc/adt/oo/classes/zcl_root/source/main#start=1,6" adtcore:type="CLAS/OC"`);
+    const intf = "REPORT z.\nDATA li TYPE REF TO @@zif_root.";
+    expect(await at(intf, "subTypes", "z.prog.abap", files([["z.prog.abap", intf.replace("@@", "")], ...globalRoot])))
+      .to.include(`<origin typeName="ZIF_ROOT" methodName=""/><entries><entry adtcore:uri="/sap/bc/adt/oo/interfaces/zif_root/source/main#start=1,10" adtcore:type="INTF/OI"`);
+  });
+  it("critic 2: local and global neighbours: globals by name Z to A, then locals last-defined first (unmeasured)", async () => {
+    const main = "REPORT z.\nCLASS lcl_1 DEFINITION INHERITING FROM zcl_root.\nENDCLASS.\nCLASS lcl_2 DEFINITION INHERITING FROM zcl_root.\nENDCLASS.\n"
+      + "START-OF-SELECTION.\n  DATA lo TYPE REF TO @@zcl_root.";
+    const got = await at(main, "subTypes", "z.prog.abap", files([["z.prog.abap", main.replace("@@", "")], ...globalRoot]));
+    expect(globalNames(got)).to.deep.equal(["ZCL_ROOT", "ZCL_B", "ZCL_A", "LCL_2", "LCL_1"]);
+  });
+  it("critic 2: inside an include, a sibling include's class is seen and the name is the main program's", async () => {
+    const b = "CLASS @@lcl_b DEFINITION INHERITING FROM lcl_a.\nENDCLASS.";
+    const withFile = files([["zr_b.prog.abap", b.replace("@@", "")], incl("zr_b"), ["zr.prog.abap", "REPORT zr.\nINCLUDE zr_a.\nINCLUDE zr_b."],
+      ["zr_a.prog.abap", "CLASS lcl_a DEFINITION.\nENDCLASS."], incl("zr_a")]);
+    const got = await at(b, "superTypes", "zr_b.prog.abap", withFile);
+    expect(names(got)).to.deep.equal(["LCL_B", "LCL_A"]);
+    expect(got).to.include(`adtcore:uri="/u#start=1,6" adtcore:type="CLAS/OCL" adtcore:name="LCL_B (ZR)"`);
+    expect(got).to.include(`adtcore:uri="/sap/bc/adt/programs/includes/zr_a/source/main#start=1,6" adtcore:type="CLAS/OCL" adtcore:name="LCL_A (ZR)"`);
+  });
+  it("critic 2: includes that include each other are read once", async () => {
+    // the cursor in the include: abaplint's lookup gives up on the cycle
+    const a = "INCLUDE zr_b.\nCLASS @@lcl_a DEFINITION.\nENDCLASS.";
+    const withFile = files([["zr_a.prog.abap", a.replace("@@", "")], incl("zr_a"), ["zr.prog.abap", "REPORT zr.\nINCLUDE zr_a."],
+      ["zr_b.prog.abap", "INCLUDE zr_a.\nCLASS lcl_b DEFINITION INHERITING FROM lcl_a.\nENDCLASS."], incl("zr_b")]);
+    expect(names(await at(a, "subTypes", "zr_a.prog.abap", withFile))).to.deep.equal(["LCL_A", "LCL_B"]);
+  });
+  it("critic 2: neighbours in source order also across classes and interfaces of one file", async () => {
+    const source = "REPORT z.\nINTERFACE @@lif0.\nENDINTERFACE.\nINTERFACE lif1.\n  INTERFACES lif0.\nENDINTERFACE.\n"
+      + "CLASS lcl DEFINITION.\n  PUBLIC SECTION.\n    INTERFACES lif0.\nENDCLASS.\nCLASS lcl IMPLEMENTATION.\nENDCLASS.";
+    expect(names(await at(source, "subTypes"))).to.deep.equal(["LIF0", "LCL", "LIF1"]);
+  });
+  it("critic 2: the type parameter is compared without case; an explicit empty one is no type", async () => {
+    const c = fixture.th3.cases["c_def/superTypes"];
+    expect(await ask3({...c, type: "SUPERTYPES"})).to.equal(c.body);
+    expect(await ask3({...fixture.th3.cases["a_def/notype"], type: ""})).to.equal(fixture.th3.cases["a_def/notype"].body);
+  });
   it("critic 1: a type parameter other than the two is subTypes, with the origin first (unmeasured)", async () => {
     const c = fixture.th3.cases["a_def/subTypes"];
     expect(await ask3({...c, type: "sideways"})).to.equal(c.body);
