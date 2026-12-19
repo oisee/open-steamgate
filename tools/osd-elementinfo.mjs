@@ -22,6 +22,20 @@
 // INTF/OI, their methods CLAS/OM, attributes CLAS/OA, types CLAS/OT, and the
 // visibility of a global class is "public". A local interface is PROG/PN.
 // Everything else keeps the program's codes, whatever the source.
+//
+// Type text (abapType) beyond what was measured: a table names its kind,
+// its row and the primary key as declared (`SORTED TABLE OF I WITH UNIQUE
+// KEY TABLE_LINE`, no key for a standard table declared without one, no
+// secondary keys), `RANGE OF x`, generic types as written (ANY, DATA,
+// CLIKE, CSEQUENCE, SIMPLE, NUMERIC, XSEQUENCE, C, N, P, X, REF TO
+// OBJECT), an untyped TABLES parameter STANDARD TABLE. Empty, as A4H's own
+// structured type is: a structure without a name of its own (BEGIN OF,
+// structured constants) and a type abaplint cannot resolve.
+//
+// Limits: a function module's source is answered empty. The URI names the
+// group, and its module is not a file of its own in the store's registry
+// (as for completion), so the lookup has nothing to look in. A source that
+// does not parse is repaired first (repair(), below), keeping positions.
 import * as abaplint from "@abaplint/core";
 import {LSPLookup} from "@abaplint/core/build/src/lsp/_lookup.js";
 import {LSPUtils} from "@abaplint/core/build/src/lsp/_lsp_utils.js";
@@ -69,10 +83,12 @@ function typeBody(type, own) {
     const inner = typeBody(type.getType());
     return inner === "" ? "REF TO DATA" : "REF TO " + inner;
   }
-  // a named type; a component's own name (ty_s-carrid) is not one, its
-  // type is spelled out as A4H does
+  // a named type; a component's own name (ty_s-carrid) and abaplint's
+  // markers (FORM:UNTYPED) are not one, the type is spelled out as A4H does;
+  // a type does not name itself, also not as LCL=>TY
   const qualified = type.getQualifiedName?.();
-  if (qualified && !qualified.includes("-") && qualified.toUpperCase() !== String(own ?? "").toUpperCase()) return qualified.toUpperCase();
+  const self = (q) => [q, q.split("=>").pop()].includes(String(own ?? "").toUpperCase());
+  if (qualified && !/[-:]/.test(qualified.replace("=>", "")) && !self(qualified.toUpperCase())) return qualified.toUpperCase();
   const length = (code) => `${code} LENGTH ${type.getLength()}`;
   if (type instanceof BasicTypes.CharacterType) return length("C");
   if (type instanceof BasicTypes.NumericType) return length("N");
@@ -80,25 +96,58 @@ function typeBody(type, own) {
   if (type instanceof BasicTypes.PackedType) return `P LENGTH ${type.getLength()} DECIMALS ${type.getDecimals()}`;
   const plain = [[BasicTypes.Integer8Type, "INT8"], [BasicTypes.IntegerType, "I"], [BasicTypes.StringType, "STRING"],
     [BasicTypes.XStringType, "XSTRING"], [BasicTypes.DateType, "D"], [BasicTypes.TimeType, "T"], [BasicTypes.FloatType, "F"],
-    [BasicTypes.DecFloat16Type, "DECFLOAT16"], [BasicTypes.DecFloat34Type, "DECFLOAT34"], [BasicTypes.UTCLongType, "UTCLONG"]];
-  for (const [Kind, code] of plain) if (type instanceof Kind) return code;
-  if (type instanceof BasicTypes.VoidType) return String(type.getVoided?.() ?? "").toUpperCase();
-  if (type instanceof BasicTypes.TableType) {
-    const row = typeBody(type.getRowType());
-    return row === "" ? "" : "STANDARD TABLE OF " + row;
-  }
+    [BasicTypes.DecFloat16Type, "DECFLOAT16"], [BasicTypes.DecFloat34Type, "DECFLOAT34"], [BasicTypes.UTCLongType, "UTCLONG"],
+    // the generic types, as they are written
+    [BasicTypes.AnyType, "ANY"], [BasicTypes.DataType, "DATA"], [BasicTypes.CLikeType, "CLIKE"], [BasicTypes.CSequenceType, "CSEQUENCE"],
+    [BasicTypes.SimpleType, "SIMPLE"], [BasicTypes.NumericGenericType, "NUMERIC"], [BasicTypes.XSequenceType, "XSEQUENCE"],
+    [BasicTypes.CGenericType, "C"], [BasicTypes.NGenericType, "N"], [BasicTypes.PGenericType, "P"], [BasicTypes.XGenericType, "X"],
+    [BasicTypes.DecFloatType, "DECFLOAT"], [BasicTypes.GenericObjectReferenceType, "REF TO OBJECT"]];
+  for (const [Kind, code] of plain) if (Kind !== undefined && type instanceof Kind) return code;
+  // a voided name is a DDIC object this tree lacks; FORM:UNTYPED is abaplint's own
+  if (type instanceof BasicTypes.VoidType) return /:/.test(type.getVoided?.() ?? "") ? "" : String(type.getVoided?.() ?? "").toUpperCase();
+  if (type instanceof BasicTypes.TableType) return tableBody(type);
   return "";
+}
+
+// SORTED TABLE OF I WITH UNIQUE KEY TABLE_LINE, RANGE OF I, ANY TABLE: the
+// kind, the row and the primary key as declared (a standard table declared
+// without a key says nothing about it; secondary keys are left out)
+function tableBody(type) {
+  const options = type.getOptions();
+  const access = options.primaryKey?.type ?? "STANDARD";
+  const row = type.getRowType();
+  const components = row instanceof BasicTypes.StructureType ? row.getComponents().map((c) => c.name.toUpperCase()) : [];
+  if (components.join() === "SIGN,OPTION,LOW,HIGH" && row.getQualifiedName?.() === undefined) {
+    const low = typeBody(row.getComponents()[2].type);
+    return low === "" ? "" : "RANGE OF " + low;
+  }
+  const rowText = row instanceof BasicTypes.AnyType ? "" : typeBody(row);
+  const kind = `${access} TABLE`;
+  if (rowText === "") return row instanceof BasicTypes.AnyType || access === "ANY" || access === "INDEX" ? kind : "";
+  let key = "";
+  if (options.keyType === "EMPTY") key = " WITH EMPTY KEY";
+  else if (options.keyType === "DEFAULT") key = " WITH DEFAULT KEY";
+  else if ((options.primaryKey?.keyFields ?? []).length > 0) {
+    key = ` WITH ${options.primaryKey.isUnique ? "UNIQUE" : "NON-UNIQUE"} KEY ${options.primaryKey.keyFields.join(" ").toUpperCase()}`;
+  }
+  return `${kind} OF ${rowText}${key}`;
 }
 
 // --- ABAP Doc -------------------------------------------------------------------
 
-// the "! lines right above a row: the text, and the @parameter texts
-function abapDoc(lines, row) {
+// the "! lines right above the statement that declares an identifier: the
+// text, and the @parameter texts. Only when the declaration is the first
+// statement on its line (`METHODS a. METHODS b.`: b has no doc of its own)
+function abapDoc(lines, identifier) {
+  const row = identifier.getStart().getRow();
+  const before = (lines[row - 1] ?? "").slice(0, identifier.getStart().getCol() - 1);
   const own = [];
-  for (let r = row - 2; r >= 0; r--) {
-    const match = /^\s*"!\s?(.*)$/.exec(lines[r] ?? "");
-    if (match === null) break;
-    own.unshift(match[1].trim());
+  if (!/[.,]/.test(before.replace(/'[^']*'|`[^`]*`/g, ""))) {
+    for (let r = row - 2; r >= 0; r--) {
+      const match = /^\s*"!\s?(.*)$/.exec(lines[r] ?? "");
+      if (match === null) break;
+      own.unshift(match[1].trim());
+    }
   }
   const text = [];
   const parameters = {};
@@ -140,6 +189,17 @@ function classDefinitions(scope, registry) {
 }
 
 const sameStart = (a, b) => a.getFilename() === b.getFilename() && a.getStart().equals(b.getStart());
+
+// the attribute an identifier declares, if it declares one
+function attributeDeclaredAt(identifier, scope, registry) {
+  for (const definition of classDefinitions(scope, registry)) {
+    const attributes = definition.getAttributes();
+    for (const attribute of [...attributes.getInstance(), ...attributes.getStatic(), ...attributes.getConstants()]) {
+      if (sameStart(attribute, identifier)) return attribute;
+    }
+  }
+  return undefined;
+}
 
 // the method a parameter identifier belongs to
 function methodOfParameter(identifier, scope, registry) {
@@ -189,7 +249,7 @@ const visibilityText = (v) => ({[abaplint.Visibility.Public]: "public", [abaplin
   [abaplint.Visibility.Private]: "private"}[v] ?? "public");
 
 function methodInfo(method, lines, withParameters) {
-  const doc = abapDoc(lines, method.getStart().getRow());
+  const doc = abapDoc(lines, method);
   const info = {type: isGlobalFile(method) ? "CLAS/OM" : "PROG/PLM", name: method.getName().toUpperCase(),
     entries: [["level", method.isStatic() ? "static" : "instance"], ["visibility", visibilityText(method.getVisibility())]],
     docs: docOf(doc.text)};
@@ -209,7 +269,7 @@ function attributeInfo(attribute, lines) {
   entries.push(["abapType", typeText(attribute.getType())]);
   if (constant && typeof attribute.getValue() === "string") entries.push(["paramDefaultValue", attribute.getValue()]);
   return {type: isGlobalFile(attribute) ? "CLAS/OA" : "PROG/PLA", name: attribute.getName().toUpperCase(), entries,
-    docs: docOf(abapDoc(lines, attribute.getStart().getRow()).text)};
+    docs: docOf(abapDoc(lines, attribute).text)};
 }
 
 function classInfo(definition, lines, scope) {
@@ -226,7 +286,7 @@ function classInfo(definition, lines, scope) {
   const attributes = definition.getAttributes();
   const members = [...attributes.getInstance(), ...attributes.getStatic(), ...attributes.getConstants()]
     .filter((a) => visible(a.getVisibility())).sort(byName);
-  return {type, name: definition.getName().toUpperCase(), entries, docs: docOf(abapDoc(lines, definition.getStart().getRow()).text),
+  return {type, name: definition.getName().toUpperCase(), entries, docs: docOf(abapDoc(lines, definition).text),
     children: [...methods.map((m) => methodInfo(m, lines, false)), ...members.map((a) => attributeInfo(a, lines))]};
 }
 
@@ -241,7 +301,7 @@ function enclosingClass(scope) {
 function formInfo(form) {
   const parameter = (kind) => (p) => ({type: "PROG/PUP", name: p.getName().toUpperCase(), entries: [["paramType", kind],
     ["optional", "false"], ["byValue", String(p.getMeta().includes("pass_by_value"))], ["preferred", "false"],
-    ["abapType", typeText(p.getType())]]});
+    ["abapType", typeText(p.getType()) || (kind === "tables" ? "TYPE STANDARD TABLE" : "")]]});
   return {type: "PROG/PU", name: form.getName().toUpperCase(), entries: [], children: [
     ...form.getTablesParameters().map(parameter("tables")), ...form.getUsingParameters().map(parameter("using")),
     ...form.getChangingParameters().map(parameter("changing"))]};
@@ -339,6 +399,8 @@ function builtinTypeAt(cursor) {
 }
 
 function isKeyword(cursor) {
+  // a statement abaplint does not know (`WRIT a.`, `foo bar.`) has no keywords
+  if (cursor.snode.get() instanceof abaplint.Unknown) return false;
   if (!/^[A-Za-z][A-Za-z0-9-]*$/.test(cursor.token.getStr())) return false;
   const search = (node) => {
     for (const child of node.getChildren()) {
@@ -358,8 +420,12 @@ function isKeyword(cursor) {
 
 // withFile(text, fn): fn(registry, object) with the object's file holding text
 export async function elementInfo({source, line, column, filename, withFile}) {
-  const text = String(source).replace(/\r\n?/g, "\n");
-  const lines = text.split("\n");
+  const original = String(source).replace(/\r\n?/g, "\n");
+  const repaired = repair(original, filename, line, column);
+  if (repaired === undefined) return "";
+  const {text} = repaired;
+  column = repaired.column;
+  const lines = original.split("\n");
   const info = withFile(text, (registry, object) => {
     if (object === undefined) return undefined;
     const cursor = LSPUtils.findCursor(registry, {textDocument: {uri: filename}, position: {line: line - 1, character: column}});
@@ -375,6 +441,9 @@ export async function elementInfo({source, line, column, filename, withFile}) {
     if (id instanceof Types.FormDefinition) return formInfo(id);
     if (id instanceof Types.ClassAttribute || id instanceof Types.ClassConstant) return attributeInfo(id, linesOf(registry, id, lines, filename));
     if (id instanceof abaplint.TypedIdentifier) {
+      // an attribute at its declaration is the attribute, as at its use
+      const attribute = attributeDeclaredAt(id, scope, registry);
+      if (attribute !== undefined) return attributeInfo(attribute, linesOf(registry, attribute, lines, filename));
       if (parameterKind(id) !== undefined) {
         const method = methodOfParameter(id, scope, registry);
         if (method !== undefined) return parameterAlone(id, method);
@@ -394,6 +463,117 @@ export async function elementInfo({source, line, column, filename, withFile}) {
   if (info === undefined || info === "") return "";
   if (typeof info === "string") return info;
   return HEAD + render(info, true);
+}
+
+// --- a source that does not parse ---------------------------------------------
+
+// abaplint answers nothing for a file without structure, and one unfinished
+// statement anywhere takes the structure with it. So, keeping every
+// position: a statement abaplint does not know is blanked (one that runs
+// over several lines keeps its last line, which is usually the ENDMETHOD.
+// it swallowed), again until none is left; a block opened and not closed
+// gets its closing statement right after it, and a closing statement
+// without its opening one is blanked. The cursor's own unknown statement
+// keeps the name under the cursor as `WRITE name.`, the WRITE appended to
+// the line before. Undefined: the cursor is on nothing that would survive.
+export function repair(text, filename, line, column) {
+  if (statementsOf(text, filename)?.structure !== undefined) return {text, column};
+  let lines = text.split("\n");
+  let own;
+  for (let round = 0; round < 8; round++) {
+    const parsed = statementsOf(lines.join("\n"), filename);
+    // unknown, or one that took a closing statement in as a name
+    // (`mv = mv +` then `ENDMETHOD.` is mv = mv + ENDMETHOD to the parser)
+    const swallowed = (st) => st.getEnd().getRow() > st.getStart().getRow()
+      && CLOSERS.has((/^(END[A-Z-]*)\s*\.$/i.exec(lines[st.getEnd().getRow() - 1].trim())?.[1] ?? "").toUpperCase().replace(/-/g, ""));
+    const unknown = (parsed?.statements ?? []).filter((st) => st.get() instanceof abaplint.Unknown || swallowed(st));
+    if (unknown.length === 0) break;
+    for (const st of unknown) {
+      const start = st.getStart();
+      const end = st.getEnd();
+      const at = new abaplint.Position(line, column + 1);
+      const mine = !at.isBefore(start) && !end.isBefore(at);
+      if (mine && own === undefined) own = cursorChain(lines[line - 1], column);
+      const lastRow = end.getRow() > start.getRow() && !(mine && end.getRow() === line) ? end.getRow() - 1 : end.getRow();
+      for (let row = start.getRow(); row <= lastRow; row++) {
+        const from = row === start.getRow() ? start.getCol() - 1 : 0;
+        const to = row === end.getRow() ? end.getCol() - 1 : lines[row - 1].length;
+        lines[row - 1] = lines[row - 1].slice(0, from) + " ".repeat(Math.max(0, to - from)) + lines[row - 1].slice(to);
+      }
+    }
+  }
+  if (own !== undefined) {
+    if (own === null || line < 2 || /["*]/.test(lines[line - 2])) return undefined;
+    const row = lines[line - 1];
+    lines[line - 2] += " WRITE";
+    lines[line - 1] = row.slice(0, own.from) + own.chain + "." + row.slice(own.from + own.chain.length + 1);
+  }
+  const closed = closeBlocks(lines, filename, line, column);
+  return {text: closed.lines.join("\n"), column: closed.column};
+}
+
+// the name under the cursor with what it hangs off (ls_s-carrid, lo->mv)
+function cursorChain(row, column) {
+  const word = /[A-Za-z0-9_/<>~]|->|=>|-/;
+  let from = column;
+  let to = column;
+  if (!/[A-Za-z0-9_]/.test(row[column] ?? "")) return null;
+  while (from > 0 && word.test(row[from - 1])) from--;
+  while (to < row.length && /[A-Za-z0-9_]/.test(row[to])) to++;
+  const chain = row.slice(from, to).replace(/^[-=>]+/, "");
+  return {from: to - chain.length, chain};
+}
+
+const OPENS = {Loop: "ENDLOOP", If: "ENDIF", Do: "ENDDO", While: "ENDWHILE", Case: "ENDCASE", CaseType: "ENDCASE",
+  Try: "ENDTRY", MethodImplementation: "ENDMETHOD", Form: "ENDFORM", ClassImplementation: "ENDCLASS",
+  ClassDefinition: "ENDCLASS", Interface: "ENDINTERFACE", FunctionModule: "ENDFUNCTION", Module: "ENDMODULE",
+  At: "ENDAT", AtFirst: "ENDAT", AtLast: "ENDAT", SelectLoop: "ENDSELECT", With: "ENDWITH", Provide: "ENDPROVIDE",
+  CatchSystemExceptions: "ENDCATCH", Define: "END-OF-DEFINITION"};
+const closerOf = (kind) => kind.toUpperCase();
+const CLOSERS = new Map(Object.values(OPENS).map((text) => [text.replace(/-/g, ""), text]));
+
+function closeBlocks(lines, filename, line, column) {
+  const parsed = statementsOf(lines.join("\n"), filename);
+  if (parsed === undefined || parsed.structure !== undefined) return {lines, column};
+  const open = [];
+  const inserts = [];
+  const blanks = [];
+  for (const st of parsed.statements) {
+    const kind = st.get().constructor.name;
+    if (OPENS[kind] !== undefined) { open.push({st, closer: OPENS[kind]}); continue; }
+    const closes = CLOSERS.get(closerOf(kind));
+    if (closes === undefined) continue;
+    const index = open.map((o) => o.closer).lastIndexOf(closes);
+    if (index < 0) { blanks.push(st); continue; }
+    inserts.push(...open.splice(index).slice(1));
+  }
+  inserts.push(...open);
+  const out = lines.slice();
+  for (const st of blanks) {
+    const start = st.getStart();
+    const end = st.getEnd();
+    if (start.getRow() !== end.getRow()) continue;
+    const row = out[start.getRow() - 1];
+    out[start.getRow() - 1] = row.slice(0, start.getCol() - 1) + " ".repeat(end.getCol() - start.getCol()) + row.slice(end.getCol() - 1);
+  }
+  // right after the opener's period; a cursor later on that line moves along
+  inserts.sort((a, b) => (a.st.getEnd().isBefore(b.st.getEnd()) ? 1 : -1));
+  for (const {st, closer} of inserts) {
+    const end = st.getEnd();
+    const row = out[end.getRow() - 1];
+    const add = ` ${closer}.`;
+    out[end.getRow() - 1] = row.slice(0, end.getCol() - 1) + add + row.slice(end.getCol() - 1);
+    if (end.getRow() === line && column >= end.getCol() - 1) column += add.length;
+  }
+  return {lines: out, column};
+}
+
+function statementsOf(text, filename) {
+  const registry = new abaplint.Registry();
+  registry.addFile(new abaplint.MemoryFile(filename, text));
+  registry.parse();
+  const file = registry.getFirstObject()?.getABAPFiles?.()?.[0];
+  return file === undefined ? undefined : {statements: file.getStatements(), structure: file.getStructure()};
 }
 
 // the lines of the file a definition is in (its ABAP Doc is there)

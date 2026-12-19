@@ -48,3 +48,87 @@ describe("ADT element info (this tree's own cases)", () => {
       ["TYPE P LENGTH 8 DECIMALS 2", "TYPE X LENGTH 4", "TYPE REF TO I"]);
   });
 });
+
+// critic round 1: the source carries a marker @@ where the cursor is
+describe("ADT element info (critic round 1)", () => {
+  const at = (source, filename = "z.prog.abap") => {
+    const lines = source.split("\n");
+    const line = lines.findIndex((l) => l.includes("@@")) + 1;
+    return elementInfo({source: source.replace("@@", ""), line, column: lines[line - 1].indexOf("@@"), filename, withFile: singleFile(filename)});
+  };
+  const abapType = (xml) => /abapsource:key="abapType">([^<]*)</.exec(xml)?.[1] ?? (/abapsource:key="abapType"\/>/.test(xml) ? "" : undefined);
+  const klass = (broken, cursor = "@@mv = 1.") => `REPORT z.
+CLASS lcl DEFINITION.
+  PUBLIC SECTION.
+    DATA mv TYPE i.
+    METHODS a.
+    METHODS b.
+ENDCLASS.
+CLASS lcl IMPLEMENTATION.
+  METHOD a.
+    ${cursor}
+  ENDMETHOD.
+  METHOD b.
+    ${broken}
+  ENDMETHOD.
+ENDCLASS.`;
+  for (const broken of ["mv = mv +", "IF mv = 1.", "foo bar baz."]) {
+    it(`1: '${broken}' in another method does not empty the answer`, async () => {
+      expect(await at(klass(broken))).to.include('adtcore:type="PROG/PLA" adtcore:name="MV"');
+    });
+  }
+  it("1: the cursor's own statement unfinished still names the attribute", async () => {
+    expect(await at(klass("", "@@mv = mv +"))).to.include('adtcore:type="PROG/PLA" adtcore:name="MV"');
+    expect(await at(klass("", "mv = @@mv +"))).to.include('adtcore:type="PROG/PLA" adtcore:name="MV"');
+  });
+  const report = (decl, use) => `REPORT z.\n${decl}\nSTART-OF-SELECTION.\n  ${use}`;
+  it("2: a table names its kind, its row and its key", async () => {
+    const kinds = {
+      "DATA lt TYPE SORTED TABLE OF i WITH UNIQUE KEY table_line.": "TYPE SORTED TABLE OF I WITH UNIQUE KEY TABLE_LINE",
+      "DATA lt TYPE HASHED TABLE OF i WITH UNIQUE KEY table_line.": "TYPE HASHED TABLE OF I WITH UNIQUE KEY TABLE_LINE",
+      "DATA lt TYPE STANDARD TABLE OF i WITH EMPTY KEY.": "TYPE STANDARD TABLE OF I WITH EMPTY KEY",
+      "DATA lt TYPE STANDARD TABLE OF i.": "TYPE STANDARD TABLE OF I",
+      "DATA lt TYPE RANGE OF i.": "TYPE RANGE OF I"};
+    for (const [decl, text] of Object.entries(kinds)) expect(abapType(await at(report(decl, "CLEAR @@lt.")))).to.equal(text);
+  });
+  it("3: an attribute at its declaration answers as at its use; an interface's too", async () => {
+    const source = klass("").replace("    DATA mv TYPE i.", "    DATA @@mv TYPE i.").replace("@@mv = 1.", "mv = 1.");
+    const use = await at(klass(""));
+    expect(await at(source)).to.equal(use);
+    const intf = "REPORT z.\nINTERFACE lif.\n  DATA @@mv TYPE i.\nENDINTERFACE.";
+    expect(await at(intf)).to.include('adtcore:type="PROG/PLA" adtcore:name="MV"');
+  });
+  it("4: own types, untyped TABLES, generic types", async () => {
+    const own = "CLASS zcl_x DEFINITION PUBLIC CREATE PUBLIC.\n  PUBLIC SECTION.\n    TYPES ty TYPE i.\n    DATA mv TYPE @@ty.\nENDCLASS.\nCLASS zcl_x IMPLEMENTATION.\nENDCLASS.";
+    expect(abapType(await at(own, "zcl_x.clas.abap"))).to.equal("TYPE I");
+    const form = await at("REPORT z.\nDATA lt TYPE STANDARD TABLE OF i.\nFORM f TABLES t USING u.\nENDFORM.\nSTART-OF-SELECTION.\n  PERFORM @@f TABLES lt USING 1.");
+    expect(form.match(/key="abapType">[^<]*/g)).to.deep.equal(['key="abapType">TYPE STANDARD TABLE', 'key="abapType">TYPE ANY']);
+    expect(abapType(await at("REPORT z.\nFORM f USING u TYPE clike.\n  WRITE @@u.\nENDFORM."))).to.equal("TYPE CLIKE");
+    expect(abapType(await at("REPORT z.\nDATA: BEGIN OF ls, a TYPE i, END OF ls.\nSTART-OF-SELECTION.\n  CLEAR @@ls."))).to.equal("");
+  });
+  it("6: an unknown statement answers nothing, a real keyword the keyword document", async () => {
+    expect(await at(report("DATA a TYPE i.", "@@WRIT a."))).to.equal("");
+    expect(await at(report("DATA a TYPE i.", "@@foo bar baz."))).to.equal("");
+    expect(await at(report("DATA a TYPE i.", "@@WRITE a."))).to.match(/<abapsource:properties\/><\/abapsource:elementInfo>$/);
+  });
+  it("7: the second definition on a line has no ABAP Doc of the first", async () => {
+    const source = klass("").replace("    METHODS a.\n    METHODS b.", "    \"! doc of a\n    METHODS a. METHODS b.")
+      .replace("@@mv = 1.", "@@b( ).");
+    const got = await at(source);
+    expect(got).to.include('adtcore:name="B"');
+    expect(got).not.to.include("doc of a");
+    expect(await at(source.replace("@@b( ).", "@@a( )."))).to.include("doc of a");
+  });
+  it("8: ABAP Doc and a constant value are escaped", async () => {
+    const source = "REPORT z.\n\"! a <b> & \"c\"\nCLASS lcl DEFINITION.\n  PUBLIC SECTION.\n    CONSTANTS co TYPE string VALUE `<&\"`.\nENDCLASS.\n"
+      + "CLASS lcl IMPLEMENTATION.\nENDCLASS.\nSTART-OF-SELECTION.\n  WRITE lcl=>@@co.\n  DATA lo TYPE REF TO lcl.";
+    const got = await at(source);
+    expect(got).to.include('<abapsource:entry abapsource:key="paramDefaultValue">`&lt;&amp;&quot;`</abapsource:entry>');
+    const klassDoc = await at(source.replace("lcl=>@@co", "@@lcl=>co"));
+    expect(klassDoc).to.include(">a &lt;b&gt; &amp; &quot;c&quot;</abapsource:documentation>");
+  });
+  it("8: a global class source answers CLAS/OM (a guess, see the module header)", async () => {
+    const source = "CLASS zcl_x DEFINITION PUBLIC CREATE PUBLIC.\n  PUBLIC SECTION.\n    METHODS run.\nENDCLASS.\nCLASS zcl_x IMPLEMENTATION.\n  METHOD run.\n    @@run( ).\n  ENDMETHOD.\nENDCLASS.";
+    expect(await at(source, "zcl_x.clas.abap")).to.match(/^<\?xml version="1\.0" encoding="utf-8"\?><abapsource:elementInfo adtcore:type="CLAS\/OM" adtcore:name="RUN" /);
+  });
+});

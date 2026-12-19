@@ -7,7 +7,8 @@
 "! The body is the source as the editor holds it, unsaved; without a body
 "! the saved source is read. The answer is the host's (store command
 "! ELEMENTINFO, tools/osd-elementinfo.mjs over abaplint's lookup); on a host
-"! without ELEMENTINFO it is refused as not supported.
+"! without ELEMENTINFO it is refused as not supported. The handler is the
+"! twin of zcl_osd_adt_codecompletion~handle (same uri, position, source).
 CLASS zcl_osd_adt_elementinfo DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES zif_osd_adt_route.

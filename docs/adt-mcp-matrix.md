@@ -167,7 +167,10 @@ ABAP FS's `editor.elementinfo` now passes.
 
 - `POST /sap/bc/adt/abapsource/codecompletion/elementinfo?uri=<source>#start=l,c`, with the unsaved source as the body, answers one `abapsource:elementInfo` (`application/vnd.sap.adt.elementinfo+xml`): the name's kind (`PROG/PD` data, `PROG/PY` type, `PROG/PL` class, `PROG/PLM` method, `PROG/PLA` attribute, `PROG/PU` form), its properties in A4H's order, its ABAP Doc, and its members as child entries (a method's parameters with their `@parameter` text, a class's visible methods and then attributes, each sorted by name, a form's parameters, a structured type's components).
 - What the name is comes from the host's `ELEMENTINFO` command (`tools/osd-elementinfo.mjs`), over abaplint's LSP lookup in the registry of the whole tree. A structure component, a parameter named at a call and a built-in type after `TYPE` are found by this module.
-- A keyword answers empty properties; a built-in function, an operator or blank answers 200 with an empty body, as A4H does.
+- A keyword answers empty properties; a built-in function, an operator, blank or a statement abaplint does not know answers 200 with an empty body, as A4H does for the first three.
+- A4H sent the answer without a content type. This sends `application/vnd.sap.adt.elementinfo+xml`, the type A4H names when it refuses an `Accept` (406).
+- A source that does not parse (an unfinished statement, an `IF` without its `ENDIF`, anywhere in the file) is repaired first, keeping every position: unknown statements are blanked, open blocks closed, and the cursor's own unfinished statement keeps the name under the cursor.
+- A function module's source answers empty: the URI names the group, and the module is not a file of its own in the registry (the same limit as completion).
 - Measured against A4H on 20 cursor positions in a program (`test/fixtures/adt-elementinfo-a4h.json`): all 20 are byte-equal.
 - Not measured: the kinds in a class or interface source. `CLAS/OC`, `INTF/OI`, `CLAS/OM`, `CLAS/OA` and `CLAS/OT` (and `PROG/PN` for a local interface) are guesses, listed in the module.
 - On osgo element info is a known gap: the Go store has no `ELEMENTINFO`.
