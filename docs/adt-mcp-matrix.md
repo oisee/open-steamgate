@@ -131,6 +131,37 @@ The pretty printer and its settings now answer: vsp `PrettyPrint` and `GetPretty
 - On the 25 sources measured on A4H (`test/fixtures/adt-prettyprinter-a4h.json`) the answer is byte-equal 24 times. The exception is a macro body (`DEFINE`): A4H indents it and fixes its case, and here it is left alone.
 - On osgo the settings answer, but the formatting is refused as not supported, because the Go store has no `PRETTY`.
 
+### Code completion
+
+vsp `CodeCompletion` now passes, so the expected file counts 46 passes, and a run without an oracle counts 47.
+
+- `POST /sap/bc/adt/abapsource/codecompletion/proposal?uri=<source>#start=l,c` answers A4H's `asx:abap` list, one `SCC_COMPLETION` row per name, with nineteen fields in A4H's order. `POST …/insertion?patternKey=k` answers the text the name puts in, as `text/plain`.
+- The names come from the host's `COMPLETE` command (`tools/osd-complete.mjs`). abaplint has no completion of its own, but it has the scope of every object. The command asks those scopes what is visible at the cursor, with the editor's unsaved source standing in for the file in the registry of the whole tree.
+- The statement being typed is not ABAP yet, so it is blanked first, keeping every position. If what remains has no structure (an `IF` typed from the top, without its `ENDIF`), the text after it is dropped and the open blocks are closed.
+- What it offers:
+  - `x-`: the components of x;
+  - `x->`: attributes, then methods; private ones only from inside the class;
+  - `x=>`: the static members;
+  - a word alone: the variables, then statement keywords when it is the statement's first word;
+  - after `TYPE`: the types in scope, the built-in types, and the tree's DDIC and classes;
+  - after `WITH KEY`, `WHERE` and `SORT … BY`: the row's components;
+  - more than 50 names: the list is cut with A4H's `@end` row.
+- An insertion is:
+  - a variable in lower case;
+  - a keyword as it is;
+  - a method call as A4H's pattern: `run( iv =  ).`, or one section per kind of parameter with the optional ones as comment lines.
+- Measured against A4H on 24 cursor positions and 6 insertions (`test/fixtures/adt-codecompletion-a4h.json`): 23 lists and all 6 insertions are equal. The 24th is a `TYPE` position, where A4H also lists 51 DDIC types of its own system.
+- Keywords are offered only where a statement starts, so not after the colon or a comma of a chain. Inside a string template's `{ }` it is code again.
+- After `]` or `)` (`lt[ 1 ]-`, `get( )->`, `NEW x( )->`) nothing is offered: the expression is not evaluated, and no names is better than the wrong ones.
+- Which text has a structure is decided on a parse of the file alone, so a completion swaps the shared registry's file once, as a CHECK with a source does. The cost is the same: the readers of that object are parsed again.
+- Not yet served:
+  - `elementinfo` (the hover);
+  - names through an interface (`intf~m`);
+  - the class's own methods as bare words.
+  - inside a function module: the group's file is its XML, so the module is completed on its own, without the group's globals, and with no names yet;
+  - hyphenated keywords (`MOVE-CORRESPONDING`, `CLASS-DATA`) typed past their hyphen.
+- On osgo completion is a known gap, for the same reason as the formatting: the Go store has no `COMPLETE`.
+
 ## Next
 
 - Values for the 26 no-fixture tools: a table, a CDS view, a function group,
