@@ -155,12 +155,22 @@ vsp `CodeCompletion` now passes, so the expected file counts 46 passes, and a ru
 - After `]` or `)` (`lt[ 1 ]-`, `get( )->`, `NEW x( )->`) nothing is offered: the expression is not evaluated, and no names is better than the wrong ones.
 - Which text has a structure is decided on a parse of the file alone, so a completion swaps the shared registry's file once, as a CHECK with a source does. The cost is the same: the readers of that object are parsed again.
 - Not yet served:
-  - `elementinfo` (the hover);
   - names through an interface (`intf~m`);
   - the class's own methods as bare words.
   - inside a function module: the group's file is its XML, so the module is completed on its own, without the group's globals, and with no names yet;
   - hyphenated keywords (`MOVE-CORRESPONDING`, `CLASS-DATA`) typed past their hyphen.
 - On osgo completion is a known gap, for the same reason as the formatting: the Go store has no `COMPLETE`.
+
+### Element info (hover)
+
+ABAP FS's `editor.elementinfo` now passes.
+
+- `POST /sap/bc/adt/abapsource/codecompletion/elementinfo?uri=<source>#start=l,c`, with the unsaved source as the body, answers one `abapsource:elementInfo` (`application/vnd.sap.adt.elementinfo+xml`): the name's kind (`PROG/PD` data, `PROG/PY` type, `PROG/PL` class, `PROG/PLM` method, `PROG/PLA` attribute, `PROG/PU` form), its properties in A4H's order, its ABAP Doc, and its members as child entries (a method's parameters with their `@parameter` text, a class's visible methods and then attributes, each sorted by name, a form's parameters, a structured type's components).
+- What the name is comes from the host's `ELEMENTINFO` command (`tools/osd-elementinfo.mjs`), over abaplint's LSP lookup in the registry of the whole tree. A structure component, a parameter named at a call and a built-in type after `TYPE` are found by this module.
+- A keyword answers empty properties; a built-in function, an operator or blank answers 200 with an empty body, as A4H does.
+- Measured against A4H on 20 cursor positions in a program (`test/fixtures/adt-elementinfo-a4h.json`): all 20 are byte-equal.
+- Not measured: the kinds in a class or interface source. `CLAS/OC`, `INTF/OI`, `CLAS/OM`, `CLAS/OA` and `CLAS/OT` (and `PROG/PN` for a local interface) are guesses, listed in the module.
+- On osgo element info is a known gap: the Go store has no `ELEMENTINFO`.
 
 ## Measured, 2026-12-18: ATC
 

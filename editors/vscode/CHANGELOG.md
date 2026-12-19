@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Hover over ADT:** `codecompletion/elementinfo` answers (ABAP FS's hover): the name's kind, type, ABAP Doc and members (a method's parameters, a class's methods and attributes), as A4H answers them, on the unsaved buffer.
 - **Code completion over ADT:** `codecompletion/proposal` and `/insertion` answer (vsp `CodeCompletion`, ABAP FS's completion). It offers variables and parameters in scope, components after `-`, attributes and methods after `->` and `=>`, statement keywords, and types after `TYPE`. Picking a method inserts the call with its parameters. It works on the unsaved buffer, from abaplint's scopes over the whole tree.
 - **ATC over ADT:** `atc/customizing`, `atc/worklists` and `atc/runs` answer (vsp `GetATCCustomizing`, `RunATCCheck`, ABAP FS's ATC). The checks are the tree's own abaplint rules. A finding names its rule, its priority is the rule's severity, and it points at the line.
 - **Format over ADT:** the pretty printer answers (vsp `PrettyPrint`, `GetPrettyPrinterSettings`, ABAP FS's Format). Keywords are upper case, names keep their case, and blocks are indented as on A4H. This uses abaplint's parser. The settings are kept per user.
