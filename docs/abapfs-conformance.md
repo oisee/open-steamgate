@@ -134,7 +134,7 @@ which is the form the pinned client parses). What is left, and why:
 |---|---|---|---|
 | `editor.completion`, `editor.elementinfo`, `editor.prettyprinter` | MISSING | PASS | Served by the host's abaplint (store commands COMPLETE, ELEMENTINFO, PRETTY); the Go store has none of them. |
 | `editor.definition` | PASS | PASS | Navigation is ABAP (`ZCL_OSD_ADT_NAVIGATION`). |
-| `editor.typehierarchy` | MISSING | MISSING | Route not served. |
+| `editor.typehierarchy` | MISSING | PASS | Served by the host's abaplint (store command TYPEHIER, over the stored source, as A4H reads the saved one); the Go store has none. |
 | `transport.userTransports`, `transport.configurations` | MISSING | MISSING | Route not served: there is no CTS (`transport.check` answers "no transport needed" and passes). An empty `tm:root` would be true, but discovery does not advertise the CTS workspace, so ABAP-FS never asks; the kit asks directly. Left unserved rather than serving a view of a transport system that does not exist. |
 | `atc.customizing` | PASS | PASS | Served by ABAP (`ZCL_OSD_ADT_ATC`). |
 | `atc.run` | MISSING | PASS | The checks are the host's ATC command (abaplint rules); the Go store has none. |

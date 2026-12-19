@@ -41,7 +41,7 @@ export async function segwRegistrationsOf(store) {
 // TOKENS was one more until 2026-09-25: the editor colours in ABAP now
 // (ZCL_OSD_ABAP_TOKENS, a word list), the same on every host, so the one
 // command that needed a parse per display is gone (host-tools review S1/C2)
-export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH", "PRETTY", "ATC", "COMPLETE", "ELEMENTINFO"];
+export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH", "PRETTY", "ATC", "COMPLETE", "ELEMENTINFO", "TYPEHIER"];
 
 /** What this host can do, as the screen asks it (CAPABILITIES, EV_NOTE):
  *  the editor draws a button only for a command named here. Node holds the
@@ -271,6 +271,18 @@ export class StoreDestination {
           const {filename, withFile} = await inStore(store, type, name, givenText(signature, "IV_INCLUDE") || "main");
           return {EV_SOURCE: await elementInfo({source: givenText(signature, "IV_SOURCE"), line: Number(input.line),
             column: Number(input.column), filename, withFile})};
+        }
+        case "TYPEHIER": {
+          // ADT type hierarchy: the super- or subtypes at the position, as
+          // A4H answers them, "" for none (tools/osd-typehierarchy.mjs)
+          let input;
+          try { input = JSON.parse(givenText(signature, "IV_JSON") || "{}"); } catch { return refusal("invalid TYPEHIER input", "NOT_SUPPORTED"); }
+          const {inStore} = await import("./osd-complete.mjs");
+          const {typeHierarchy} = await import("./osd-typehierarchy.mjs");
+          const {filename, withFile} = await inStore(store, type, name, givenText(signature, "IV_INCLUDE") || "main");
+          return {EV_SOURCE: await typeHierarchy({source: givenText(signature, "IV_SOURCE"), line: Number(input.line),
+            column: Number(input.column), direction: String(input.type ?? ""), uri: String(input.uri ?? ""), type, name,
+            filename, withFile, packageOf: (t, n) => store.find(t, n)?.package})};
         }
         case "CHECKRUN": {
           const {checkRunReport} = await import("./adt-checkrun.mjs");

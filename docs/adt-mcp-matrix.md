@@ -176,6 +176,24 @@ ABAP FS's `editor.elementinfo` now passes.
 - Not measured: the kinds in a class or interface source. `CLAS/OC`, `INTF/OI`, `CLAS/OM`, `CLAS/OA` and `CLAS/OT` (and `PROG/PN` for a local interface) are guesses, listed in the module.
 - On osgo element info is a known gap: the Go store has no `ELEMENTINFO`.
 
+### Type hierarchy
+
+ABAP FS's `editor.typehierarchy` now passes.
+
+- `POST /sap/bc/adt/abapsource/typehierarchy?uri=<source>#start=l,c&type=superTypes|subTypes` answers one `hierarchy:info`: an `origin` (the type, and `methodName` on a method) and the entries, the origin first and every other with the `parentUri` of the entry it hangs under. An entry points at the name in its definition, `#start=line,column` with the column 0-based; a local class is `CLAS/OCL`, a local interface `CLAS/ON`, named `LCL_A (PROGRAM)`; `package_ref` is the object's package from the tree.
+- `superTypes` walks up (a class's superclass and interfaces, an interface's included interfaces), `subTypes` down (subclasses; for an interface the interfaces including it and the classes implementing it). The walk is breadth first, and a node's neighbours are taken last-defined first: of two subclasses the later one comes first, the next level after; a class's interface comes before its superclass.
+- On a method the entries point at each class's `METHOD` block (`METHOD lif1~m` for an interface's method). On a call (`lo->run( )`) the origin is the static type of `lo`, not the class declaring the method; on `METHOD lif1~m` the origin is the interface. A class below without the method points at its definition without `hasDefOrImpl`; an interface below without it has no URI; an interface above points at the method as the class it hangs under sees it, or has no URI under another interface. An entry under one without a URI has no `parentUri`.
+- Without a `type` parameter the answer is subTypes with the origin last, as A4H; an explicit empty `type=` is taken as none. The value is compared without case and any other value is subTypes (neither measured).
+- A keyword, the program name, or anything not a type or a method is 200 with an empty body. A4H sends no content type, and neither does this.
+- A4H reads the saved source, not the body: the same queries on a source that was not saved answered empty every time. So the route reads the tree's stored source. Two differences, stated: for an object the tree does not hold the body is answered from, where A4H answers an unsaved object empty; and a saved object whose buffer was edited is answered from the stored text at the buffer's coordinates (an extrapolation).
+- Local classes in a program's `INCLUDE`s are followed (the include's URI). A cursor inside an include walks from its main program (the first by name that includes it), so a sibling include's classes are seen, and local names carry the main program. Both are guesses.
+- Neighbours that mix local and global types (not measured): one list, locals in source order then globals by name, taken from the end, so the globals come first by name Z to A, then the locals last-defined first.
+- A global class or interface named at `TYPE REF TO` is an origin like a local one.
+- The names and relations come from the host's `TYPEHIER` command (`tools/osd-typehierarchy.mjs`) over abaplint's file information of the whole tree (definitions, `INHERITING FROM`, `INTERFACES`, `METHODS`, the `METHOD` blocks); what the cursor is on comes from abaplint's lookup, and a method's own name in `METHODS` (also a `REDEFINITION`) or `METHOD` is found by the module.
+- Measured against A4H on two programs (`test/fixtures/adt-typehierarchy-a4h.json`): 20 cases on a local interface and four local classes, 13 more on two interfaces (one including the other), siblings defined out of order, a class with a superclass and an interface, a call through a reference, `METHOD lif1~m` and a request without `type`. All 33 are byte-equal.
+- Not measured, so guesses listed in the module: global classes and interfaces (`CLAS/OC`, `INTF/OI`, the name without brackets, the object's own source URI), a class above without the method, local classes of a global class or of an include, abstract methods, and the order between local and global subtypes.
+- On osgo the type hierarchy is a known gap: the Go store has no `TYPEHIER`.
+
 ## Measured, 2026-12-18: ATC
 
 vsp `GetATCCustomizing` and `RunATCCheck` now pass (`ZCL_OSD_ADT_ATC`): two more passes in the expected file.

@@ -130,7 +130,7 @@
       "feature": "Format (pretty printer)"
     },
     "editor.typehierarchy": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "Type hierarchy"
     },
     "versions.list": {

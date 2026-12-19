@@ -1,0 +1,212 @@
+{
+ "measured": "2026-12-19, A4H 2023, POST /sap/bc/adt/abapsource/typehierarchy?uri=/sap/bc/adt/programs/programs/zosg_th2/source/main#start=line,column&type=superTypes|subTypes, body the source (text/plain), Accept application/*; a $TMP program saved and activated for the probe; 200 with no content type. The same queries on a source that was not saved answered 200 with an empty body every time: A4H reads the saved source, not the body.",
+ "uri": "/sap/bc/adt/programs/programs/zosg_th2/source/main",
+ "source": "REPORT zosg_th2.\nINTERFACE lif.\n  METHODS m.\nENDINTERFACE.\nCLASS lcl_a DEFINITION.\n  PUBLIC SECTION.\n    INTERFACES lif.\n    METHODS run.\nENDCLASS.\nCLASS lcl_b DEFINITION INHERITING FROM lcl_a.\n  PUBLIC SECTION.\n    METHODS run REDEFINITION.\nENDCLASS.\nCLASS lcl_c DEFINITION INHERITING FROM lcl_b.\nENDCLASS.\nCLASS lcl_d DEFINITION INHERITING FROM lcl_a.\nENDCLASS.\nCLASS lcl_a IMPLEMENTATION.\n  METHOD lif~m.\n  ENDMETHOD.\n  METHOD run.\n  ENDMETHOD.\nENDCLASS.\nCLASS lcl_b IMPLEMENTATION.\n  METHOD run.\n  ENDMETHOD.\nENDCLASS.\nSTART-OF-SELECTION.\n  DATA lo TYPE REF TO lcl_b.\n  DATA li TYPE REF TO lif.\n",
+ "cases": {
+  "a_def/superTypes": {
+   "line": 5,
+   "column": 7,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_A\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "a_def/subTypes": {
+   "line": 5,
+   "column": 7,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_A\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=16,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_D (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "b_def/superTypes": {
+   "line": 10,
+   "column": 7,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "b_def/subTypes": {
+   "line": 10,
+   "column": 7,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "c_def/superTypes": {
+   "line": 14,
+   "column": 7,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_C\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "c_def/subTypes": {
+   "line": 14,
+   "column": 7,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_C\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "b_ref/superTypes": {
+   "line": 29,
+   "column": 23,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "b_ref/subTypes": {
+   "line": 29,
+   "column": 23,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "lif_def/superTypes": {
+   "line": 2,
+   "column": 11,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "lif_def/subTypes": {
+   "line": 2,
+   "column": 11,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=16,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_D (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "lif_ref/superTypes": {
+   "line": 30,
+   "column": 23,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "lif_ref/subTypes": {
+   "line": 30,
+   "column": 23,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=16,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_D (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "a_from/superTypes": {
+   "line": 10,
+   "column": 40,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_A\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "a_from/subTypes": {
+   "line": 10,
+   "column": 40,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_A\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=16,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_D (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=5,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=10,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "method/superTypes": {
+   "line": 12,
+   "column": 13,
+   "type": "superTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"RUN\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=25,9\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=21,9\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=25,9\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=8,12\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=21,9\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "method/subTypes": {
+   "line": 12,
+   "column": 13,
+   "type": "subTypes",
+   "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"RUN\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=25,9\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH2)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH2)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th2/source/main#start=25,9\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+  },
+  "keyword/superTypes": {
+   "line": 28,
+   "column": 1,
+   "type": "superTypes",
+   "body": ""
+  },
+  "keyword/subTypes": {
+   "line": 28,
+   "column": 1,
+   "type": "subTypes",
+   "body": ""
+  },
+  "line1/superTypes": {
+   "line": 1,
+   "column": 7,
+   "type": "superTypes",
+   "body": ""
+  },
+  "line1/subTypes": {
+   "line": 1,
+   "column": 7,
+   "type": "subTypes",
+   "body": ""
+  }
+ },
+ "th3": {
+  "measured": "2026-12-19, A4H 2023, the same request on a second $TMP program, saved and activated: two interfaces (LIF2 includes LIF1), a class LCL_Z defined before its sibling LCL_B, LCL_B with a superclass and an interface at once, a call through a reference, METHOD lif1~m; and one request without the type parameter (\"type\": null).",
+  "uri": "/sap/bc/adt/programs/programs/zosg_th3/source/main",
+  "source": "REPORT zosg_th3.\nINTERFACE lif1.\n  METHODS m.\nENDINTERFACE.\nINTERFACE lif2.\n  INTERFACES lif1.\nENDINTERFACE.\nCLASS lcl_a DEFINITION.\n  PUBLIC SECTION.\n    METHODS run.\nENDCLASS.\nCLASS lcl_z DEFINITION INHERITING FROM lcl_a.\nENDCLASS.\nCLASS lcl_b DEFINITION INHERITING FROM lcl_a.\n  PUBLIC SECTION.\n    INTERFACES lif2.\n    METHODS run REDEFINITION.\nENDCLASS.\nCLASS lcl_e DEFINITION INHERITING FROM lcl_z.\nENDCLASS.\nCLASS lcl_c DEFINITION INHERITING FROM lcl_b.\nENDCLASS.\nCLASS lcl_a IMPLEMENTATION.\n  METHOD run.\n  ENDMETHOD.\nENDCLASS.\nCLASS lcl_b IMPLEMENTATION.\n  METHOD run.\n  ENDMETHOD.\n  METHOD lif1~m.\n  ENDMETHOD.\nENDCLASS.\nSTART-OF-SELECTION.\n  DATA lo TYPE REF TO lcl_b.\n  lo->run( ).\n",
+  "cases": {
+   "a_def/superTypes": {
+    "line": 8,
+    "column": 7,
+    "type": "superTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_A\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "a_def/subTypes": {
+    "line": 8,
+    "column": 7,
+    "type": "subTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_A\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=12,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_Z (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=19,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_E (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=12,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "c_def/superTypes": {
+    "line": 21,
+    "column": 7,
+    "type": "superTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_C\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF2 (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF1 (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "c_def/subTypes": {
+    "line": 21,
+    "column": 7,
+    "type": "subTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_C\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "lif1_def/superTypes": {
+    "line": 2,
+    "column": 11,
+    "type": "superTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF1\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF1 (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "lif1_def/subTypes": {
+    "line": 2,
+    "column": 11,
+    "type": "subTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF1\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF1 (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF2 (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=2,10\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "lif2_def/superTypes": {
+    "line": 5,
+    "column": 11,
+    "type": "superTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF2\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF2 (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=2,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF1 (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "lif2_def/subTypes": {
+    "line": 5,
+    "column": 11,
+    "type": "subTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF2\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF2 (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=5,10\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "call_run/superTypes": {
+    "line": 35,
+    "column": 7,
+    "type": "superTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"RUN\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=28,9\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=10,12\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF2 (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=28,9\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=24,9\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=28,9\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF1 (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=10,12\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "call_run/subTypes": {
+    "line": 35,
+    "column": 7,
+    "type": "subTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_B\" methodName=\"RUN\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=28,9\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=28,9\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "impl_lif1m/superTypes": {
+    "line": 30,
+    "column": 15,
+    "type": "superTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF1\" methodName=\"M\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=3,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF1 (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "impl_lif1m/subTypes": {
+    "line": 30,
+    "column": 15,
+    "type": "subTypes",
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LIF1\" methodName=\"M\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=3,10\" adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF1 (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:type=\"CLAS/ON\" adtcore:name=\"LIF2 (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=3,10\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=30,9\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=30,9\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   },
+   "a_def/notype": {
+    "line": 8,
+    "column": 7,
+    "type": null,
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><hierarchy:info xmlns:hierarchy=\"http://www.sap.com/adt/core/hierarchy\"><origin typeName=\"LCL_A\" methodName=\"\"/><entries><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_B (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=12,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_Z (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=21,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_C (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=14,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=19,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_E (ZOSG_TH3)\" adtcore:parentUri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=12,6\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry><entry adtcore:uri=\"/sap/bc/adt/programs/programs/zosg_th3/source/main#start=8,6\" adtcore:type=\"CLAS/OCL\" adtcore:name=\"LCL_A (ZOSG_TH3)\" hasDefOrImpl=\"true\" xmlns:adtcore=\"http://www.sap.com/adt/core\"><package_ref adtcore:uri=\"/sap/bc/adt/packages/%24tmp\" adtcore:type=\"DEVC/K\" adtcore:name=\"$TMP\"/></entry></entries></hierarchy:info>"
+   }
+  }
+ }
+}

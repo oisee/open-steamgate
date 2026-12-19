@@ -312,6 +312,9 @@ CLASS zcl_osd_adt_router IMPLEMENTATION.
 *   element info (the hover): the host's ELEMENTINFO, over abaplint's lookup
     add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/abapsource/codecompletion/elementinfo`
       iv_handler = `ZCL_OSD_ADT_ELEMENTINFO` CHANGING ct_routes = rt_routes ).
+*   type hierarchy: the host's TYPEHIER, over abaplint's file information
+    add( EXPORTING iv_method = `POST` iv_pattern = `/sap/bc/adt/abapsource/typehierarchy`
+      iv_handler = `ZCL_OSD_ADT_TYPEHIERARCHY` CHANGING ct_routes = rt_routes ).
 *   ATC: the host's ATC runs this tree's abaplint rules
     add( EXPORTING iv_method = `GET` iv_pattern = `/sap/bc/adt/atc/customizing`
       iv_handler = `ZCL_OSD_ADT_ATC` CHANGING ct_routes = rt_routes ).
