@@ -9,7 +9,24 @@ import * as abaplint from "@abaplint/core";
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/adt-typehierarchy-a4h.json", import.meta.url), "utf8"));
 const FILE = "zosg_th2.prog.abap";
 const ask = (c, source = fixture.source) => typeHierarchy({source, line: c.line, column: c.column,
-  superTypes: c.type === "superTypes", filename: FILE, withFile: singleFile(FILE), uri: fixture.uri, type: "PROG", name: "ZOSG_TH2"});
+  direction: c.type ?? "", filename: FILE, withFile: singleFile(FILE), uri: fixture.uri, type: "PROG", name: "ZOSG_TH2"});
+const FILE3 = "zosg_th3.prog.abap";
+const ask3 = (c, source = fixture.th3.source) => typeHierarchy({source, line: c.line, column: c.column,
+  direction: c.type ?? "", filename: FILE3, withFile: singleFile(FILE3), uri: fixture.th3.uri, type: "PROG", name: "ZOSG_TH3"});
+// a registry of several files: [filename, text]
+const files = (list) => (text, fn) => {
+  const registry = new abaplint.Registry();
+  for (const [name, raw] of list) registry.addFile(new abaplint.MemoryFile(name, raw));
+  registry.parse();
+  return fn(registry, registry.getObject("PROG", list[0][0].split(".")[0].toUpperCase()));
+};
+const at = (source, direction, filename = "z.prog.abap", withFile = singleFile(filename)) => {
+  const lines = source.split("\n");
+  const line = lines.findIndex((l) => l.includes("@@")) + 1;
+  return typeHierarchy({source: source.replace("@@", ""), line, column: lines[line - 1].indexOf("@@"), direction,
+    filename, withFile, uri: "/u", type: "PROG", name: filename.split(".")[0].toUpperCase()});
+};
+const names = (xml) => [...xml.matchAll(/adtcore:name="([^"]+) \(/g)].map((m) => m[1]);
 
 describe("ADT type hierarchy (A4H's answers)", () => {
   for (const [name, c] of Object.entries(fixture.cases)) {
@@ -17,12 +34,17 @@ describe("ADT type hierarchy (A4H's answers)", () => {
       expect(await ask(c)).to.equal(c.body);
     });
   }
+  for (const [name, c] of Object.entries(fixture.th3.cases)) {
+    it(`ZOSG_TH3 ${name}: the same body`, async () => {
+      expect(await ask3(c)).to.equal(c.body);
+    });
+  }
   it("the comparison can fail: the other direction, another type, another package answer other bodies", async () => {
     const {cases} = fixture;
     expect(await ask({...cases["a_def/subTypes"], type: "superTypes"})).not.to.equal(cases["a_def/subTypes"].body);
     expect(await ask(cases["b_def/superTypes"])).not.to.equal(cases["c_def/superTypes"].body);
-    const elsewhere = await typeHierarchy({source: fixture.source, line: 5, column: 7, superTypes: false, filename: FILE,
-      withFile: singleFile(FILE), uri: fixture.uri, type: "PROG", name: "ZOSG_TH2", packageOf: () => "ZOSD_OTHER"});
+    const elsewhere = await typeHierarchy({source: fixture.source, line: 5, column: 7, filename: FILE,
+      withFile: singleFile(FILE), uri: fixture.uri, type: "PROG", name: "ZOSG_TH2", packageOf: () => "ZOSD_OTHER", direction: "subTypes"});
     expect(elsewhere).not.to.equal(cases["a_def/subTypes"].body);
     expect(elsewhere).to.include('<package_ref adtcore:uri="/sap/bc/adt/packages/zosd_other" adtcore:type="DEVC/K" adtcore:name="ZOSD_OTHER"/>');
   });
@@ -51,7 +73,7 @@ describe("ADT type hierarchy (this tree's own cases)", () => {
     return fn(registry, registry.getObject("CLAS", "ZCL_ZOSD_TEST_DEMO"));
   };
   const askDemo = (superTypes, line = 1, column = 7) => typeHierarchy({source: readFileSync(new URL(demo, folder), "utf8"),
-    line, column, superTypes, filename: demo, withFile: inFolder, uri: "/sap/bc/adt/oo/classes/zcl_zosd_test_demo/source/main",
+    line, column, direction: superTypes ? "superTypes" : "subTypes", filename: demo, withFile: inFolder, uri: "/sap/bc/adt/oo/classes/zcl_zosd_test_demo/source/main",
     type: "CLAS", name: "ZCL_ZOSD_TEST_DEMO", packageOf: (type, name) => (name.startsWith("ZOSG") ? "$TMP" : "$ZOSD_TEST")});
   const pkg = `<package_ref adtcore:uri="/sap/bc/adt/packages/%24zosd_test" adtcore:type="DEVC/K" adtcore:name="$ZOSD_TEST"/>`;
   const ns = `xmlns:adtcore="http://www.sap.com/adt/core"`;
@@ -70,12 +92,35 @@ describe("ADT type hierarchy (this tree's own cases)", () => {
     expect(got).to.include(`adtcore:type="CLAS/OC" adtcore:name="ZCL_ZOSD_TEST_DEMO" adtcore:parentUri="/sap/bc/adt/oo/interfaces/zif_zosd_test_greeter/source/main#start=1,10"`);
   });
 
-  it("an interface method implemented as METHOD lif~m: the class's block, the interface's declaration", async () => {
-    const lines = fixture.source.split("\n");
-    const got = await ask({line: 19, column: lines[18].indexOf("lif~m") + 4, type: "superTypes"});
-    expect(got).to.include(`<origin typeName="LCL_A" methodName="M"/>`);
-    expect(got).to.include(`${fixture.uri}#start=19,9" adtcore:type="CLAS/OCL" adtcore:name="LCL_A (ZOSG_TH2)" hasDefOrImpl="true"`);
-    expect(got).to.include(`${fixture.uri}#start=3,10" adtcore:type="CLAS/ON" adtcore:name="LIF (ZOSG_TH2)" adtcore:parentUri="${fixture.uri}#start=19,9" hasDefOrImpl="true"`);
+  it("critic 1: a CRLF source with a broken statement answers as its LF twin", async () => {
+    const c = fixture.th3.cases["a_def/subTypes"];
+    const broken = fixture.th3.source.replace("  lo->run( ).", "  lo->run( ).\n  lo = lo +");
+    expect(await ask3(c, broken.replace(/\n/g, "\r\n"))).to.equal(c.body);
+  });
+  it("critic 1: an interface reached twice (INTERFACES lif1, lif2; lif2 includes lif1) is listed once", async () => {
+    const source = "REPORT z.\nINTERFACE lif1.\nENDINTERFACE.\nINTERFACE lif2.\n  INTERFACES lif1.\nENDINTERFACE.\n"
+      + "CLASS @@lcl DEFINITION.\n  PUBLIC SECTION.\n    INTERFACES: lif1, lif2.\nENDCLASS.\nCLASS lcl IMPLEMENTATION.\nENDCLASS.";
+    expect(names(await at(source, "superTypes"))).to.deep.equal(["LCL", "LIF2", "LIF1"]);
+  });
+  it("critic 1: a cycle in INHERITING FROM ends", async () => {
+    const source = "REPORT z.\nCLASS lcl_a DEFINITION DEFERRED.\nCLASS lcl_b DEFINITION INHERITING FROM lcl_a.\nENDCLASS.\n"
+      + "CLASS lcl_a DEFINITION INHERITING FROM lcl_b.\n  PUBLIC SECTION.\n    METHODS @@m.\nENDCLASS.";
+    // abaplint's lookup gives up on the cycle; a method's own name is found without it
+    expect(names(await at(source, "superTypes"))).to.deep.equal(["LCL_A", "LCL_B"]);
+    expect(names(await at(source, "subTypes"))).to.deep.equal(["LCL_A", "LCL_B"]);
+  });
+  it("critic 1: a local class in a program's INCLUDE is seen, with the include's URI", async () => {
+    const includeXml = `<?xml version="1.0" encoding="utf-8"?><abapGit version="v1.0.0" serializer="LCL_OBJECT_PROG" serializer_version="v1.0.0"><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><PROGDIR><NAME>ZR_CLS</NAME><SUBC>I</SUBC></PROGDIR></asx:values></asx:abap></abapGit>`;
+    const main = "REPORT zr.\nINCLUDE zr_cls.\nSTART-OF-SELECTION.\n  DATA lo TYPE REF TO @@lcl_b.";
+    const withFile = files([["zr.prog.abap", main.replace("@@", "")], ["zr_cls.prog.abap",
+      "CLASS lcl_a DEFINITION.\nENDCLASS.\nCLASS lcl_b DEFINITION INHERITING FROM lcl_a.\nENDCLASS."], ["zr_cls.prog.xml", includeXml]]);
+    const got = await at(main, "superTypes", "zr.prog.abap", withFile);
+    expect(names(got)).to.deep.equal(["LCL_B", "LCL_A"]);
+    expect(got).to.include(`adtcore:uri="/sap/bc/adt/programs/includes/zr_cls/source/main#start=3,6" adtcore:type="CLAS/OCL" adtcore:name="LCL_B (ZR)"`);
+  });
+  it("critic 1: a type parameter other than the two is subTypes, with the origin first (unmeasured)", async () => {
+    const c = fixture.th3.cases["a_def/subTypes"];
+    expect(await ask3({...c, type: "sideways"})).to.equal(c.body);
   });
 
   it("the URI of a file: a class include, an interface, a program, a namespace", () => {

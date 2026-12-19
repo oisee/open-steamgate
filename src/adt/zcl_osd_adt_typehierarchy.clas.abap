@@ -10,13 +10,19 @@
 "! taken only for an object the tree does not hold. The answer is the
 "! host's (store command TYPEHIER, tools/osd-typehierarchy.mjs over
 "! abaplint); on a host without TYPEHIER it is refused as not supported.
-"! A4H sends no content type, and neither does this.
+"! A4H sends no content type, and neither does this. Without a type
+"! parameter A4H answers subTypes with the origin last; the type goes to the
+"! host as given ("" when absent), and any other value is subTypes.
+"! Differences, stated: for an object the tree does not hold the body is
+"! answered from, where A4H answered an unsaved object empty; and a saved
+"! object with an edited buffer is answered from the stored text with the
+"! buffer's coordinates (an extrapolation, not measured).
 CLASS zcl_osd_adt_typehierarchy DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES zif_osd_adt_route.
-    "! the JSON the store command takes: the position, the direction and
-    "! the source URI the local entries point at
-    CLASS-METHODS input IMPORTING iv_line TYPE i iv_column TYPE i iv_super TYPE abap_bool iv_uri TYPE string
+    "! the JSON the store command takes: the position, the type parameter
+    "! as given and the source URI the local entries point at
+    CLASS-METHODS input IMPORTING iv_line TYPE i iv_column TYPE i iv_type TYPE string iv_uri TYPE string
       RETURNING VALUE(rv_json) TYPE string.
   PROTECTED SECTION.
   PRIVATE SECTION.
@@ -25,13 +31,8 @@ ENDCLASS.
 CLASS zcl_osd_adt_typehierarchy IMPLEMENTATION.
 
   METHOD input.
-    DATA lv_super TYPE string.
-    lv_super = `false`.
-    IF iv_super = abap_true.
-      lv_super = `true`.
-    ENDIF.
-    rv_json = |\{"line":{ iv_line },"column":{ iv_column },"superTypes":{ lv_super },"uri":|
-      && zcl_osd_adt_json=>quote( iv_uri ) && `}`.
+    rv_json = |\{"line":{ iv_line },"column":{ iv_column },"type":| && zcl_osd_adt_json=>quote( iv_type )
+      && `,"uri":` && zcl_osd_adt_json=>quote( iv_uri ) && `}`.
   ENDMETHOD.
 
   METHOD zif_osd_adt_route~handle.
@@ -43,7 +44,6 @@ CLASS zcl_osd_adt_typehierarchy IMPLEMENTATION.
     DATA lv_path TYPE string.
     DATA lv_include TYPE string.
     DATA lv_source TYPE string.
-    DATA lv_super TYPE abap_bool.
     DATA ls_object TYPE zcl_osd_adt_types=>ty_object.
     DATA ls_position TYPE zcl_osd_adt_navigation=>ty_position.
     DATA ls_read TYPE zcl_osd_adt_host=>ty_read.
@@ -55,7 +55,6 @@ CLASS zcl_osd_adt_typehierarchy IMPLEMENTATION.
       RAISE EXCEPTION lx_error.
     ENDIF.
     zcl_osd_adt_package=>query( EXPORTING is_request = is_request iv_name = `type` IMPORTING ev_value = lv_type ).
-    lv_super = boolc( lv_type = `superTypes` ).
     ls_position = zcl_osd_adt_navigation=>position( lv_uri ).
     IF ls_position-found = abap_false.
       lx_error = zcx_osd_adt=>invalid_request( `the type hierarchy needs #start=line,column in the uri` ).
@@ -82,7 +81,7 @@ CLASS zcl_osd_adt_typehierarchy IMPLEMENTATION.
     zcl_osd_adt_host=>require( `TYPEHIER` ).
     ls_answer = zcl_osd_adt_host=>store( iv_command = `TYPEHIER` iv_type = ls_object-type iv_name = ls_object-name
       iv_include = lv_include iv_source = lv_source
-      iv_json = input( iv_line = ls_position-line iv_column = ls_position-column iv_super = lv_super iv_uri = lv_path ) ).
+      iv_json = input( iv_line = ls_position-line iv_column = ls_position-column iv_type = lv_type iv_uri = lv_path ) ).
     rs_response-status = 200.
     rs_response-body = ls_answer-source.
   ENDMETHOD.

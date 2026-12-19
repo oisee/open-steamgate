@@ -281,7 +281,7 @@ export class StoreDestination {
           const {typeHierarchy} = await import("./osd-typehierarchy.mjs");
           const {filename, withFile} = await inStore(store, type, name, givenText(signature, "IV_INCLUDE") || "main");
           return {EV_SOURCE: await typeHierarchy({source: givenText(signature, "IV_SOURCE"), line: Number(input.line),
-            column: Number(input.column), superTypes: input.superTypes === true, uri: String(input.uri ?? ""), type, name,
+            column: Number(input.column), direction: String(input.type ?? ""), uri: String(input.uri ?? ""), type, name,
             filename, withFile, packageOf: (t, n) => store.find(t, n)?.package})};
         }
         case "CHECKRUN": {

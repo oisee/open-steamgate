@@ -5,48 +5,55 @@
 // FROM, INTERFACES, METHODS, the METHOD blocks); what the cursor is on comes
 // from abaplint's LSP lookup, as for element info.
 //
-// The A4H contract, measured 2026-12-19 on a program with a local interface
-// and four local classes (test/fixtures/adt-typehierarchy-a4h.json, 20
-// cases):
+// The A4H contract, measured 2026-12-19 on two programs
+// (test/fixtures/adt-typehierarchy-a4h.json: ZOSG_TH2, 20 cases, and
+// ZOSG_TH3, 13 cases):
 // - one hierarchy:info with an origin (typeName, methodName "" for a type)
 //   and the entries; the first entry is the origin itself, without
-//   parentUri; every other names in parentUri the entry it hangs under;
+//   parentUri; every other names in parentUri the URI of the entry it hangs
+//   under, and has none when that entry has no URI;
 // - an entry points at the name in its definition, #start=line,column with
 //   the column 0-based (CLASS lcl_a is 5,6); a local class is CLAS/OCL, a
 //   local interface CLAS/ON, its name "LCL_A (ZOSG_TH2)", the program in
 //   brackets; package_ref names the object's package (uri lower case, $ as
 //   %24); hasDefOrImpl="true";
-// - superTypes walks up: the superclass chain, and each class's interfaces
-//   hung under the class that implements them (LIF under LCL_A, also for
-//   LCL_C);
-// - subTypes walks down: subclasses, and for an interface the classes that
-//   implement it with their subclasses below them. The order is that of a
-//   stack: a node's neighbours are pushed in the order they are defined and
-//   taken last first, so LCL_D (line 16) comes before LCL_B (line 10), and
-//   LCL_B's subclass LCL_C right after LCL_B (depth first);
-// - on a method (RUN in METHODS run REDEFINITION of LCL_B) the origin is the
-//   class with methodName="RUN", and an entry points at the type's METHOD
-//   block (25,9). A class below that does not redefine it points at its
-//   class definition, without hasDefOrImpl; an interface above that does not
-//   have the method points at the method's first declaration (METHODS run in
-//   LCL_A, 8,12), with hasDefOrImpl;
+// - superTypes walks up: a class's superclass and its interfaces, an
+//   interface's included interfaces; subTypes walks down: subclasses, and
+//   for an interface the interfaces including it and the classes
+//   implementing it;
+// - the walk is breadth first, a node's neighbours taken last-defined
+//   first: subTypes of LCL_A is LCL_B, LCL_Z (defined before LCL_B), then
+//   LCL_C under LCL_B, LCL_E under LCL_Z; superTypes of LCL_B (INHERITING
+//   FROM lcl_a, INTERFACES lif2) is LIF2 before LCL_A, then LIF1 under LIF2;
+// - on a method the origin is the class with methodName, and an entry
+//   points at the type's METHOD block (METHOD lif1~m for an interface's
+//   method). On a call (lo->run( )) the class is the static type of lo,
+//   not the one declaring RUN. On METHOD lif1~m the origin is LIF1 itself.
+//   A type without the method: a class below points at its definition
+//   without hasDefOrImpl; an interface below has no URI and no
+//   hasDefOrImpl; an interface above points at the method as the class it
+//   hangs under sees it (its first declaration, METHODS run in LCL_A), and
+//   has no URI when it hangs under an interface; above, hasDefOrImpl is
+//   always there;
+// - without a type parameter the answer is subTypes with the origin last;
 // - a keyword, the program name, or anything not a type or a method answers
 //   200 with an empty body; A4H sends no content type.
 // - A4H reads the saved source, not the request's body: the same queries
 //   on a source not saved answered empty everywhere. The route reads the
 //   tree's stored source and takes the body only for an object the tree
-//   does not hold.
+//   does not hold -- where A4H would answer empty for an unsaved object.
+//   A saved object with an edited buffer is answered from the stored text
+//   with the buffer's coordinates (an extrapolation).
 //
 // Not measured (guesses): global classes and interfaces (CLAS/OC, INTF/OI,
 // the name without brackets, the URI of the object's own source); a class
-// with a superclass and interfaces at once (pushed superclass first, so its
-// interfaces come before the superclass chain); interfaces that include
-// interfaces (an interface's supertypes are the interfaces it includes, its
-// subtypes the interfaces including it as well as the classes implementing
-// it); local classes of a global class (CLAS/OCL, "LCL (ZCL_X)", the
-// include's URI); abstract and interface methods (the declaration stands in
-// for the implementation); an order between local and global subtypes
-// (locals in source order, then globals by name, all on the one stack).
+// above without the method (its definition, hasDefOrImpl); local classes of
+// a global class (CLAS/OCL, "LCL (ZCL_X)", the include's URI) and of a
+// program's INCLUDE (named after the program, the include's URI, the
+// include's package); abstract methods (the declaration stands in for the
+// implementation); a type parameter other than the two (subTypes, origin
+// first); the order between local and global subtypes (locals in source
+// order, then globals by name, as one list).
 import * as abaplint from "@abaplint/core";
 import {LSPLookup} from "@abaplint/core/build/src/lsp/_lookup.js";
 import {LSPUtils} from "@abaplint/core/build/src/lsp/_lsp_utils.js";
@@ -81,26 +88,49 @@ export function fileObject(filename) {
 
 // --- the types this request can see -----------------------------------------
 
-// {key, name, kind: "class"|"interface", global, info, filename, owner,
-//  implementation (the class's METHOD blocks)}
-function typesOf(registry, object) {
-  const own = new Set((object?.getABAPFiles?.() ?? []).map((f) => f.getFilename()));
+// {kind: "class"|"interface", def, file, owner (the object of the file),
+//  order, global, implementation (the class's METHOD blocks)}; bases maps a
+//  file of the request's object (and its includes) to its source URI
+function typesOf(registry, object, request) {
   const local = [];
   const global = [];
+  const bases = new Map();
+  let order = 0;
   const add = (list, file, ownerObject) => {
     const info = file.getInfo();
     const implementations = info.listClassImplementations();
+    const index = order++;
     for (const def of info.listClassDefinitions()) {
       const implementation = implementations.find((i) => upper(i.name) === upper(def.name));
-      list.push({kind: "class", def, file, owner: ownerObject, implementation});
+      list.push({kind: "class", def, file, owner: ownerObject, implementation, order: index});
     }
-    for (const def of info.listInterfaceDefinitions()) list.push({kind: "interface", def, file, owner: ownerObject});
+    for (const def of info.listInterfaceDefinitions()) list.push({kind: "interface", def, file, owner: ownerObject, order: index});
   };
-  for (const file of object?.getABAPFiles?.() ?? []) add(local, file, object);
+  // the object's files, and for a program the includes it names, followed
+  // into their own includes (the tree holds them as programs of their own)
+  const files = [];
+  const visit = (obj, guard) => {
+    for (const file of obj?.getABAPFiles?.() ?? []) {
+      if (bases.has(file.getFilename())) continue;
+      bases.set(file.getFilename(), obj === object
+        ? (file.getFilename() === request.filename ? request.uri : fileObject(file.getFilename())?.uri ?? request.uri)
+        : `/sap/bc/adt/programs/includes/${component(obj.getName())}/source/main`);
+      files.push([file, obj]);
+      if (obj.getType() !== "PROG" || guard > 50) continue;
+      for (const st of file.getStatements()) {
+        if (!(st.get() instanceof abaplint.Statements.Include)) continue;
+        const name = /^INCLUDE\s+([^\s.]+)/i.exec(st.concatTokens())?.[1];
+        const include = name === undefined ? undefined : registry.getObject("PROG", upper(name));
+        if (include !== undefined) visit(include, guard + 1);
+      }
+    }
+  };
+  visit(object, 0);
+  for (const [file, obj] of files) add(local, file, obj);
   for (const other of registry.getObjects()) {
     if (!["CLAS", "INTF"].includes(other.getType()) || other === object) continue;
     for (const file of other.getABAPFiles?.() ?? []) {
-      if (own.has(file.getFilename())) continue;
+      if (bases.has(file.getFilename())) continue;
       add(global, file, other);
     }
   }
@@ -112,12 +142,18 @@ function typesOf(registry, object) {
       t.implementation = implementations.find((i) => upper(i.name) === upper(t.def.name));
     }
   }
-  const at = (t) => [t.def.identifier.getStart().getRow(), t.def.identifier.getStart().getCol()];
-  local.sort((a, b) => (a.file === b.file ? at(a)[0] - at(b)[0] || at(a)[1] - at(b)[1] : 0));
-  const globals = global.filter((t) => t.def.isGlobal).sort((a, b) => (upper(a.def.name) < upper(b.def.name) ? -1 : 1));
+  // a total order: file, then position in it
+  const position = (t) => [t.order, t.def.identifier.getStart().getRow(), t.def.identifier.getStart().getCol()];
+  const compare = (a, b) => {
+    const [x, y] = [position(a), position(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  };
+  local.sort(compare);
+  const globals = global.filter((t) => t.def.isGlobal)
+    .sort((a, b) => (upper(a.def.name) < upper(b.def.name) ? -1 : upper(a.def.name) > upper(b.def.name) ? 1 : compare(a, b)));
   const all = [...local, ...globals];
   for (const t of all) t.global = t.def.isGlobal === true;
-  return {local, globals, all};
+  return {local, globals, all, bases};
 }
 
 // a name as seen from a type: its own object's locals first, then the globals
@@ -149,18 +185,19 @@ function neighbours(t, superTypes, types, resolve) {
   });
 }
 
-// a stack: neighbours pushed in definition order, taken last first
+// breadth first: a level after the other, and a node's neighbours taken
+// last-defined first (A4H: LCL_B before LCL_Z, LIF2 before the superclass)
 function walk(origin, superTypes, types, resolve) {
   const out = [];
-  const seen = new Set();
-  const stack = [{type: origin, parent: undefined}];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (seen.has(node.type)) continue;
-    seen.add(node.type);
+  const seen = new Set([origin]);
+  const queue = [{type: origin, parent: undefined}];
+  while (queue.length > 0) {
+    const node = queue.shift();
     out.push(node);
-    for (const next of neighbours(node.type, superTypes, types, resolve)) {
-      if (!seen.has(next)) stack.push({type: next, parent: node});
+    for (const next of neighbours(node.type, superTypes, types, resolve).reverse()) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push({type: next, parent: node});
     }
   }
   return out;
@@ -180,12 +217,37 @@ function methodOwner(id, types) {
   return undefined;
 }
 
+// lo->run( ), lcl=>run( ): the origin is the static type before the arrow
+// (A4H: LCL_B for lo TYPE REF TO lcl_b, not LCL_A, which declares RUN), and
+// the method that type has, its own REDEFINITION or the inherited one
+function receiverOf(cursor, registry, object, types, resolve, found) {
+  const tokens = cursor.snode.getTokens();
+  const index = tokens.findIndex((t) => t.getStart().equals(cursor.token.getStart()));
+  if (index < 2 || !["->", "=>"].includes(tokens[index - 1].getStr())) return found;
+  const before = tokens[index - 2];
+  const at = LSPUtils.findCursor(registry, {textDocument: {uri: cursor.identifier.getFilename()},
+    position: {line: before.getStart().getRow() - 1, character: before.getStart().getCol() - 1}});
+  const id = at === undefined ? undefined : LSPLookup.lookup(at, registry, object)?.definitionId;
+  let name;
+  if (id instanceof Types.ClassDefinition || id instanceof Types.InterfaceDefinition) name = id.getName();
+  else if (id?.getType?.() instanceof abaplint.BasicTypes.ObjectReferenceType) name = id.getType().getIdentifierName();
+  const type = name === undefined ? undefined : resolve({global: false}, name);
+  if (type === undefined) return found;
+  for (let t = type, guard = 0; t !== undefined && guard < 100; guard++) {
+    const m = t.def.methods.find((x) => upper(x.name) === upper(found.method.name));
+    if (m !== undefined) return {type, method: m, declaredIn: t};
+    t = t.kind === "class" && t.def.superClassName !== undefined ? resolve(t, t.def.superClassName) : undefined;
+  }
+  return {...found, type};
+}
+
 // the cursor on a method's own name in METHODS (also a REDEFINITION, which
 // abaplint's lookup does not resolve) or in METHOD: that class's method;
-// METHOD lif~m is the interface's method, in the implementing class
+// METHOD lif~m is the interface's method, and the interface is the origin
+// (A4H: origin LIF1, methodName M)
 function methodAt(types, resolve, filename, line, column) {
   const on = (identifier) => identifier.getFilename() === filename && identifier.getStart().getRow() === line
-    && column >= identifier.getStart().getCol() - 1 && column < identifier.getEnd().getCol() - 1;
+    && column >= identifier.getStart().getCol() - 1 && column <= identifier.getEnd().getCol() - 1;
   for (const t of types.all) {
     for (const m of t.def.methods) if (on(m.identifier)) return {type: t, method: m, declaredIn: t};
     for (const identifier of t.implementation?.methods ?? []) {
@@ -194,7 +256,7 @@ function methodAt(types, resolve, filename, line, column) {
       const declaredIn = second === undefined ? t : resolve(t, first);
       const method = declaredIn?.def.methods.find((m) => upper(m.name) === upper(second ?? first));
       if (method === undefined) return undefined;
-      return {type: t, method, declaredIn};
+      return {type: declaredIn, method, declaredIn};
     }
   }
   return undefined;
@@ -222,22 +284,26 @@ function rootDeclaration(owner, method, resolve) {
 
 const startOf = (identifier) => `#start=${identifier.getStart().getRow()},${identifier.getStart().getCol() - 1}`;
 
-function uriOf(t, identifier, request) {
+function uriOf(identifier, request, bases) {
   const filename = identifier.getFilename();
-  const base = filename === request.filename ? request.uri : fileObject(filename)?.uri ?? request.uri;
+  const base = bases.get(filename) ?? fileObject(filename)?.uri ?? request.uri;
   return base + startOf(identifier);
 }
 
-function described(t, request) {
+// a local type is named after the request's object, also when it sits in
+// an include (a guess: no include was measured); its package is that of the
+// object whose file holds it
+function described(t, request, object) {
   const owner = fileObject(t.file.getFilename());
   const objectName = upper(t.owner?.getName?.() ?? owner?.name ?? request.name);
   const objectType = t.owner?.getType?.() ?? owner?.type ?? request.type;
   if (t.global) return {code: t.kind === "class" ? "CLAS/OC" : "INTF/OI", name: upper(t.def.name), objectType, objectName};
-  return {code: t.kind === "class" ? "CLAS/OCL" : "CLAS/ON", name: `${upper(t.def.name)} (${objectName})`, objectType, objectName};
+  const context = upper(object?.getName?.() ?? objectName);
+  return {code: t.kind === "class" ? "CLAS/OCL" : "CLAS/ON", name: `${upper(t.def.name)} (${context})`, objectType, objectName};
 }
 
 function entryXml({uri, code, name, parentUri, hasDefOrImpl, pkg}) {
-  return `<entry adtcore:uri="${escape(uri)}" adtcore:type="${code}" adtcore:name="${escape(name)}"`
+  return `<entry${uri === undefined ? "" : ` adtcore:uri="${escape(uri)}"`} adtcore:type="${code}" adtcore:name="${escape(name)}"`
     + (parentUri === undefined ? "" : ` adtcore:parentUri="${escape(parentUri)}"`)
     + (hasDefOrImpl ? ` hasDefOrImpl="true"` : "")
     + ` ${ADTCORE}><package_ref adtcore:uri="/sap/bc/adt/packages/${component(pkg)}" adtcore:type="DEVC/K" adtcore:name="${escape(pkg)}"/></entry>`;
@@ -251,12 +317,13 @@ function hierarchyXml(origin, methodName, entries) {
 
 // --- the entry ------------------------------------------------------------------
 
-// request: {source, line, column (0-based), superTypes, filename, withFile,
-// uri (the request's source URI without #start), type, name (the object),
+// request: {source, line, column (0-based), direction ("superTypes",
+// "subTypes", "" when the request named none), filename, withFile, uri (the
+// request's source URI without #start), type, name (the object),
 // packageOf(type, name)}; answers the XML, "" for nothing
 export async function typeHierarchy(request) {
-  const original = String(request.source).replace(/\r\n?/g, "\n");
-  const repaired = repair(original, request.filename, request.line, request.column);
+  const superTypes = request.direction === "superTypes";
+  const repaired = repair(String(request.source), request.filename, request.line, request.column);
   if (repaired === undefined) return "";
   const packageOf = request.packageOf ?? (() => "$TMP");
   return request.withFile(repaired.text, (registry, object) => {
@@ -265,7 +332,7 @@ export async function typeHierarchy(request) {
       position: {line: request.line - 1, character: repaired.column}});
     if (cursor === undefined) return "";
     const id = LSPLookup.lookup(cursor, registry, object)?.definitionId;
-    const types = typesOf(registry, object);
+    const types = typesOf(registry, object, request);
     const resolve = resolver(types);
     let origin;
     let method;
@@ -277,7 +344,7 @@ export async function typeHierarchy(request) {
         && t.def.identifier.getStart().equals(id.getStart())) ?? resolve({global: false}, id.getName());
     } else if (id instanceof Types.MethodDefinition) {
       const owner = methodOwner(id, types);
-      if (owner !== undefined) ({type: origin, method, declaredIn} = owner);
+      if (owner !== undefined) ({type: origin, method, declaredIn} = receiverOf(cursor, registry, object, types, resolve, owner));
     }
     if (origin === undefined) return "";
     const root = method === undefined ? undefined : rootDeclaration(declaredIn, method, resolve);
@@ -286,26 +353,33 @@ export async function typeHierarchy(request) {
       : root.type.kind === "interface" ? `${upper(root.type.def.name)}~${upper(method.name)}` : upper(method.name);
     const entries = [];
     const uris = new Map();
-    for (const node of walk(origin, request.superTypes, types, resolve)) {
+    for (const node of walk(origin, superTypes, types, resolve)) {
       const t = node.type;
-      let identifier = t.def.identifier;
+      let uri = uriOf(t.def.identifier, request, types.bases);
       let hasDefOrImpl = true;
       if (method !== undefined) {
-        const own = t.kind === "interface" ? upper(method.name) : implName;
-        const implementation = t.implementation?.methods.find((m) => upper(m.getName()) === own
-          || (root.type === t && upper(m.getName()) === upper(method.name)));
+        const implementation = t.kind === "interface" ? undefined
+          : t.implementation?.methods.find((m) => upper(m.getName()) === implName);
         const declared = t.def.methods.find((m) => upper(m.name) === upper(method.name) && !m.isRedefinition);
-        if (implementation !== undefined) identifier = implementation;
-        else if (declared !== undefined) identifier = declared.identifier;
-        else if (request.superTypes) identifier = root.method.identifier;
-        else hasDefOrImpl = false;
+        const parent = node.parent?.type;
+        if (implementation !== undefined) uri = uriOf(implementation, request, types.bases);
+        else if (declared !== undefined) uri = uriOf(declared.identifier, request, types.bases);
+        else if (t.kind === "interface") {
+          // an interface without the method: above, the method as the class
+          // it hangs under sees it (LIF2 under LCL_B: METHODS run in LCL_A),
+          // and no URI under an interface; below, no URI and no flag
+          uri = superTypes && parent?.kind === "class"
+            ? uriOf(rootDeclaration(parent, method, resolve).method.identifier, request, types.bases) : undefined;
+          hasDefOrImpl = superTypes;
+        } else hasDefOrImpl = superTypes;
       }
-      const uri = uriOf(t, identifier, request);
       uris.set(node, uri);
-      const d = described(t, request);
+      const d = described(t, request, object);
       entries.push(entryXml({uri, code: d.code, name: d.name, parentUri: node.parent === undefined ? undefined : uris.get(node.parent),
         hasDefOrImpl, pkg: packageOf(d.objectType, d.objectName) ?? "$TMP"}));
     }
+    // a request without a type is answered as subTypes, the origin last
+    if (request.direction === "" || request.direction === undefined) entries.push(entries.shift());
     return hierarchyXml(origin.def.name, method?.name ?? "", entries);
   });
 }
