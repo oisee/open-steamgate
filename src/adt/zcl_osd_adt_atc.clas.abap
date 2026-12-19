@@ -44,6 +44,12 @@ CLASS zcl_osd_adt_atc DEFINITION PUBLIC FINAL CREATE PUBLIC.
       RAISING zcx_osd_adt.
     "! errors, warnings and infos, as A4H's FINDING_STATS
     CLASS-METHODS stats IMPORTING it_objects TYPE tt_object RETURNING VALUE(rv_stats) TYPE string.
+    "! the object part of a source URI: only a class's includes and a
+    "! function group's modules name their parent (a program include is
+    "! programs/includes, an object of its own)
+    CLASS-METHODS object_path IMPORTING iv_path TYPE string RETURNING VALUE(rv_path) TYPE string.
+    "! A4H's stamp: seconds and Z
+    CLASS-METHODS stamp_of IMPORTING iv_iso TYPE string RETURNING VALUE(rv_stamp) TYPE string.
     CLASS-METHODS worklist IMPORTING iv_id TYPE string iv_stamp TYPE string it_objects TYPE tt_object
       RETURNING VALUE(rv_xml) TYPE string.
     CLASS-METHODS run_document IMPORTING iv_id TYPE string iv_stamp TYPE string it_objects TYPE tt_object
@@ -52,6 +58,7 @@ CLASS zcl_osd_adt_atc DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PRIVATE SECTION.
     CLASS-METHODS new_id RETURNING VALUE(rv_id) TYPE string.
     CLASS-METHODS stamp RETURNING VALUE(rv_stamp) TYPE string.
+    CLASS-METHODS json_text IMPORTING iv_text TYPE string RETURNING VALUE(rv_text) TYPE string.
     CLASS-METHODS ask IMPORTING iv_json TYPE string RETURNING VALUE(rt_objects) TYPE tt_object RAISING zcx_osd_adt.
     CLASS-METHODS query IMPORTING is_request TYPE zif_osd_adt_route=>ty_request iv_name TYPE string
       RETURNING VALUE(rv_value) TYPE string.
@@ -78,9 +85,10 @@ CLASS zcl_osd_adt_atc IMPLEMENTATION.
     DATA lv_uri TYPE string.
     DATA lv_path TYPE string.
     DATA lv_rest TYPE string.
-    DATA lv_offset TYPE i.
     DATA ls_object TYPE zcl_osd_adt_types=>ty_object.
     DATA lv_sep TYPE string.
+    DATA lv_key TYPE string.
+    DATA lt_seen TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
     DATA lx_error TYPE REF TO zcx_osd_adt.
     lt_xml = zcl_osd_adt_request_xml=>parse( iv_body ).
     rv_json = `{"objects":[`.
@@ -91,19 +99,20 @@ CLASS zcl_osd_adt_atc IMPLEMENTATION.
       ENDIF.
       SPLIT lv_uri AT `#` INTO lv_path lv_rest.
       SPLIT lv_path AT `?` INTO lv_path lv_rest.
-      IF lv_path CS `/includes/`.
-        FIND FIRST OCCURRENCE OF `/includes/` IN lv_path MATCH OFFSET lv_offset.
-        lv_path = lv_path(lv_offset).
-      ENDIF.
-      IF lv_path CS `/source/main`.
-        FIND FIRST OCCURRENCE OF `/source/main` IN lv_path MATCH OFFSET lv_offset.
-        lv_path = lv_path(lv_offset).
-      ENDIF.
+      lv_path = object_path( lv_path ).
       ls_object = zcl_osd_adt_types=>object_from_uri( lv_path ).
       IF ls_object-found = abap_false.
+        lx_error = zcx_osd_adt=>not_found( |ATC object { lv_uri }| ).
+        RAISE EXCEPTION lx_error.
+      ENDIF.
+*     a class and its include are one object, checked once
+      lv_key = |{ ls_object-type }/{ ls_object-name }|.
+      READ TABLE lt_seen WITH KEY table_line = lv_key TRANSPORTING NO FIELDS.
+      IF sy-subrc = 0.
         CONTINUE.
       ENDIF.
-      rv_json = rv_json && lv_sep && |\{"type":"{ ls_object-type }","name":"{ ls_object-name }"\}|.
+      INSERT lv_key INTO TABLE lt_seen.
+      rv_json = rv_json && lv_sep && |\{"type":"{ json_text( ls_object-type ) }","name":"{ json_text( ls_object-name ) }"\}|.
       lv_sep = `,`.
     ENDLOOP.
     IF lv_sep IS INITIAL.
@@ -176,7 +185,7 @@ CLASS zcl_osd_adt_atc IMPLEMENTATION.
 
   METHOD run_document.
     rv_xml = `<?xml version="1.0" encoding="utf-8"?><atcworklist:worklistRun xmlns:atcworklist="http://www.sap.com/adt/atc/worklist">`
-      && |<atcworklist:worklistId>{ iv_id }</atcworklist:worklistId>|
+      && |<atcworklist:worklistId>{ zcl_osd_adt_xml=>esc( iv_id ) }</atcworklist:worklistId>|
       && |<atcworklist:worklistTimestamp>{ iv_stamp }</atcworklist:worklistTimestamp>|
       && `<atcworklist:infos><atcinfo:info xmlns:atcinfo="http://www.sap.com/adt/atc/info"><atcinfo:type>FINDING_STATS</atcinfo:type>`
       && |<atcinfo:description>{ stats( it_objects ) }</atcinfo:description></atcinfo:info></atcworklist:infos></atcworklist:worklistRun>|.
@@ -187,7 +196,7 @@ CLASS zcl_osd_adt_atc IMPLEMENTATION.
     DATA ls_finding TYPE ty_finding.
     DATA lv_index TYPE i.
     rv_xml = `<?xml version="1.0" encoding="utf-8"?><atcworklist:worklist`
-      && | atcworklist:id="{ iv_id }" atcworklist:timestamp="{ iv_stamp }"|
+      && | atcworklist:id="{ zcl_osd_adt_xml=>esc( iv_id ) }" atcworklist:timestamp="{ iv_stamp }"|
       && ` atcworklist:usedObjectSet="99999999999999999999999999999999" atcworklist:objectSetIsComplete="true"`
       && ` xmlns:atcworklist="http://www.sap.com/adt/atc/worklist"><atcworklist:objectSets>`
       && `<atcworklist:objectSet atcworklist:name="00000000000000000000000000000000" atcworklist:title="All Objects" atcworklist:kind="ALL"/>`
@@ -225,7 +234,45 @@ CLASS zcl_osd_adt_atc IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD stamp.
-    rv_stamp = zcl_osd_adt_feeds=>now_iso( ).
+    rv_stamp = stamp_of( zcl_osd_adt_feeds=>now_iso( ) ).
+  ENDMETHOD.
+
+  METHOD stamp_of.
+    rv_stamp = iv_iso.
+    IF strlen( rv_stamp ) > 19.
+      rv_stamp = |{ rv_stamp(19) }Z|.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD object_path.
+    DATA lv_offset TYPE i.
+    DATA lv_marker TYPE string.
+    rv_path = iv_path.
+    FIND FIRST OCCURRENCE OF `/source/main` IN rv_path MATCH OFFSET lv_offset.
+    IF sy-subrc = 0.
+      rv_path = rv_path(lv_offset).
+    ENDIF.
+    IF rv_path CS `/oo/classes/`.
+      lv_marker = `/includes/`.
+    ELSEIF rv_path CS `/functions/groups/`.
+      lv_marker = `/fmodules/`.
+      FIND FIRST OCCURRENCE OF `/includes/` IN rv_path MATCH OFFSET lv_offset.
+      IF sy-subrc = 0.
+        rv_path = rv_path(lv_offset).
+      ENDIF.
+    ELSE.
+      RETURN.
+    ENDIF.
+    FIND FIRST OCCURRENCE OF lv_marker IN rv_path MATCH OFFSET lv_offset.
+    IF sy-subrc = 0.
+      rv_path = rv_path(lv_offset).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD json_text.
+    rv_text = iv_text.
+    REPLACE ALL OCCURRENCES OF `\` IN rv_text WITH `\\`.
+    REPLACE ALL OCCURRENCES OF `"` IN rv_text WITH `\"`.
   ENDMETHOD.
 
   METHOD ask.

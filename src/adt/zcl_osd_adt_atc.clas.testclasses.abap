@@ -5,6 +5,9 @@ CLASS ltcl_atc DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINAL.
     METHODS answer FOR TESTING RAISING zcx_osd_adt.
     METHODS documents FOR TESTING RAISING zcx_osd_adt.
     METHODS nothing_known FOR TESTING.
+    METHODS unknown_object FOR TESTING.
+    METHODS paths FOR TESTING.
+    METHODS stamp FOR TESTING.
 ENDCLASS.
 
 CLASS ltcl_atc IMPLEMENTATION.
@@ -26,7 +29,7 @@ CLASS ltcl_atc IMPLEMENTATION.
       && `</adtcore:objectReferences></objectSet></objectSets></atc:run>`.
     cl_abap_unit_assert=>assert_equals(
       act = zcl_osd_adt_atc=>objects_json( cl_abap_codepage=>convert_to( lv_body ) )
-      exp = `{"objects":[{"type":"CLAS","name":"ZCL_OSD_ADT_ATC"},{"type":"CLAS","name":"ZCL_OSD_ADT_ATC"}]}` ).
+      exp = `{"objects":[{"type":"CLAS","name":"ZCL_OSD_ADT_ATC"}]}` ).
   ENDMETHOD.
 
   METHOD answer.
@@ -64,6 +67,34 @@ CLASS ltcl_atc IMPLEMENTATION.
       CATCH zcx_osd_adt.
         RETURN.
     ENDTRY.
+  ENDMETHOD.
+
+  METHOD unknown_object.
+*   an object this system does not know is not a clean one
+    TRY.
+        zcl_osd_adt_atc=>objects_json( cl_abap_codepage=>convert_to(
+          `<atc:run xmlns:atc="http://www.sap.com/adt/atc"><adtcore:objectReference xmlns:adtcore="http://www.sap.com/adt/core" adtcore:uri="/sap/bc/adt/nothing/here"/></atc:run>` ) ).
+        cl_abap_unit_assert=>fail( `an unknown object is refused` ).
+      CATCH zcx_osd_adt.
+        RETURN.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD paths.
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_atc=>object_path( `/sap/bc/adt/programs/includes/zinc/source/main` )
+      exp = `/sap/bc/adt/programs/includes/zinc` ).
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_atc=>object_path( `/sap/bc/adt/oo/classes/zcl_x/includes/testclasses` )
+      exp = `/sap/bc/adt/oo/classes/zcl_x` ).
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_atc=>object_path( `/sap/bc/adt/functions/groups/zfg/fmodules/zfm/source/main` )
+      exp = `/sap/bc/adt/functions/groups/zfg` ).
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_atc=>object_path( `/sap/bc/adt/functions/groups/zfg/includes/lzfgtop` )
+      exp = `/sap/bc/adt/functions/groups/zfg` ).
+  ENDMETHOD.
+
+  METHOD stamp.
+*   A4H: 2026-12-18T23:24:43Z, no fraction; the table keeps 20 characters
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_atc=>stamp_of( `2026-12-18T23:24:43.123Z` ) exp = `2026-12-18T23:24:43Z` ).
+    cl_abap_unit_assert=>assert_equals( act = zcl_osd_adt_atc=>stamp_of( `2026-12-18T23:24:43Z` ) exp = `2026-12-18T23:24:43Z` ).
   ENDMETHOD.
 
 ENDCLASS.

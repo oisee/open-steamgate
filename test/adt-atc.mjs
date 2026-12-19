@@ -50,9 +50,28 @@ describe("ATC over abaplint (host)", () => {
     const store = storeOf({"zcl_atc_demo.clas.abap": CLASS}, {});
     expect(atcFindings(store, [{type: "CLAS", name: "ZCL_NOPE"}])).to.deep.equal([{type: "CLAS", name: "ZCL_NOPE", found: false, findings: []}]);
   });
-  it("the comparison can fail", () => {
+  it("without the rule there is no finding: the first test can fail", () => {
     const store = storeOf({"zcl_atc_demo.clas.abap": CLASS}, {});
     expect(atcFindings(store, [{type: "CLAS", name: "ZCL_ATC_DEMO"}])[0].findings).to.have.length(0);
+  });
+  it("one run for several objects: each keeps its own findings", () => {
+    const other = CLASS.replaceAll("zcl_atc_demo", "zcl_atc_other").replace("    lv = 1.\n", "    lv = 1.\n    lv = 2.\n");
+    const store = storeOf({"zcl_atc_demo.clas.abap": CLASS, "zcl_atc_other.clas.abap": other}, {method_length: {severity: "Error", statements: 1}});
+    const result = atcFindings(store, [{type: "CLAS", name: "ZCL_ATC_DEMO"}, {type: "CLAS", name: "ZCL_ATC_OTHER"}]);
+    expect(result.map((o) => o.findings.map((f) => f.message))).to.deep.equal([
+      ["Reduce METHOD length to max 1 statements, currently 2"], ["Reduce METHOD length to max 1 statements, currently 3"]]);
+  });
+  it("a finding in a class include or a function group points at that include", () => {
+    const store = storeOf({
+      "zcl_atc_demo.clas.abap": CLASS.replace("    data lv TYPE i.\n", "    DATA lv TYPE i.\n"),
+      "zcl_atc_demo.clas.locals_imp.abap": "CLASS lcl DEFINITION.\nENDCLASS.\nCLASS lcl IMPLEMENTATION.\nENDCLASS.\n  data x TYPE i.",
+      "zfg.fugr.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><abapGit version=\"v1.0.0\" serializer=\"LCL_OBJECT_FUGR\" serializer_version=\"v1.0.0\"><asx:abap xmlns:asx=\"http://www.sap.com/abapxml\" version=\"1.0\"><asx:values><AREAT>x</AREAT><INCLUDES><SOBJ_NAME>LZFGTOP</SOBJ_NAME><SOBJ_NAME>SAPLZFG</SOBJ_NAME></INCLUDES></asx:values></asx:abap></abapGit>",
+      "zfg.fugr.lzfgtop.abap": "FUNCTION-POOL zfg.\ndata gv TYPE i.",
+      "zfg.fugr.saplzfg.abap": "INCLUDE lzfgtop.",
+    }, {keyword_case: {severity: "Warning", style: "upper"}});
+    const [clas, fugr] = atcFindings(store, [{type: "CLAS", name: "ZCL_ATC_DEMO"}, {type: "FUGR", name: "ZFG"}]);
+    expect(clas.findings.map((f) => f.location)).to.deep.equal(["/sap/bc/adt/oo/classes/zcl_atc_demo/includes/implementations#start=5"]);
+    expect(fugr.findings.map((f) => f.location)).to.deep.equal(["/sap/bc/adt/functions/groups/zfg/includes/lzfgtop/source/main#start=2"]);
   });
 });
 
@@ -62,7 +81,10 @@ const names = (xml) => [...new Set([...xml.matchAll(/<([a-zA-Z]+:[a-zA-Z]+)|\s([
 describe("ATC documents (A4H's shape)", () => {
   for (const part of ["run", "worklist"]) {
     it(`the ${part} document uses every element and attribute A4H's has`, () => {
-      const ours = new Set(names(route));
+      const method = part === "run" ? "run_document" : "worklist";
+      const body = new RegExp(`\\n  METHOD ${method}\\.([\\s\\S]*?)\\n  ENDMETHOD\\.`).exec(route)?.[1] ?? "";
+      expect(body, method).to.not.equal("");
+      const ours = new Set(names(body));
       const missing = names(fixture[part].body).filter((n) => !ours.has(n) && !n.startsWith("xmlns:") && n !== "atom:link");
       expect(missing).to.deep.equal([]);
     });

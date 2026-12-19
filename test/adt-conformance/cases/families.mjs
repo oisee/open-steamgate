@@ -151,7 +151,7 @@ export default [
   {id: 'Q3-atc-run', point: 'Q3', title: 'An ATC run over an object answers the finding counts',
     request: {method: 'POST', path: '/atc/runs', query: {worklistId: 'DEFAULT'}, headers: {'content-type': 'application/xml', accept: 'application/xml'},
       body: `<?xml version="1.0" encoding="UTF-8"?><atc:run maximumVerdicts="100" xmlns:atc="http://www.sap.com/adt/atc"><objectSets xmlns:adtcore="http://www.sap.com/adt/core"><objectSet kind="inclusive"><adtcore:objectReferences><adtcore:objectReference adtcore:uri="${demo}"/></adtcore:objectReferences></objectSet></objectSets></atc:run>`},
-    expect: {status: 200, body: /<atcworklist:worklistId>DEFAULT<\/atcworklist:worklistId>.*<atcinfo:type>FINDING_STATS<\/atcinfo:type><atcinfo:description>\d+,\d+,\d+<\/atcinfo:description>/}},
+    expect: {status: 200, body: /<atcworklist:worklistId>DEFAULT<\/atcworklist:worklistId><atcworklist:worklistTimestamp>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ<\/atcworklist:worklistTimestamp>.*<atcinfo:type>FINDING_STATS<\/atcinfo:type><atcinfo:description>\d+,\d+,\d+<\/atcinfo:description>/}},
   {id: 'J5-navigation-nothing', point: 'J5', title: 'Go to definition on a blank line is a NavigationFailure',
     request: navigation(2, 0, 'definition'),
     expect: {status: 400, body: /NavigationFailure/}},

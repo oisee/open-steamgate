@@ -131,7 +131,7 @@ The pretty printer and its settings now answer: vsp `PrettyPrint` and `GetPretty
 - On the 25 sources measured on A4H (`test/fixtures/adt-prettyprinter-a4h.json`) the answer is byte-equal 24 times. The exception is a macro body (`DEFINE`): A4H indents it and fixes its case, and here it is left alone.
 - On osgo the settings answer, but the formatting is refused as not supported, because the Go store has no `PRETTY`.
 
-## Measured, 2026-12-19: ATC
+## Measured, 2026-12-18: ATC
 
 vsp `GetATCCustomizing` and `RunATCCheck` now pass (`ZCL_OSD_ADT_ATC`): two more passes in the expected file.
 
@@ -144,7 +144,10 @@ vsp `GetATCCustomizing` and `RunATCCheck` now pass (`ZCL_OSD_ADT_ATC`): two more
 - `GET …/worklists/<id>` lists the objects of the last run and their findings, in A4H's elements and attributes (`test/fixtures/adt-atc-a4h.json`, `test/adt-atc.mjs`). The worklist keeps its objects (`ZOSD_ADT_ATCWL`). Reading it asks the host again, so the findings are those of the source as it is now.
 - A finding's location is the source and the line (`…/source/main#start=7`, or the class include). A4H gives the line alone too.
 - Not served: exemptions, quick fixes, and a finding's documentation.
-- On osgo the customizing and the worklist answer, and a run is a known gap, because the Go store has no `ATC`.
+- An object the run names and this system does not know is a 404, not a clean result. A class and its include are one object, checked once.
+- One rules run covers all the objects of a request.
+- On osgo the customizing and a new worklist answer. A run, and reading a worklist that has objects, are known gaps, because the Go store has no `ATC`.
+- vsp reads a location as `#start=line,column`, so it shows line 0 for ours, as it does for A4H's `#start=7`.
 
 ## Next
 
