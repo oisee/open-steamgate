@@ -162,6 +162,24 @@ vsp `CodeCompletion` now passes, so the expected file counts 46 passes, and a ru
   - hyphenated keywords (`MOVE-CORRESPONDING`, `CLASS-DATA`) typed past their hyphen.
 - On osgo completion is a known gap, for the same reason as the formatting: the Go store has no `COMPLETE`.
 
+## Measured, 2026-12-18: ATC
+
+vsp `GetATCCustomizing` and `RunATCCheck` now pass (`ZCL_OSD_ADT_ATC`): two more passes in the expected file.
+
+- The checks are this tree's own abaplint rules (`abaplint.jsonc`), not A4H's SLIN or code inspector. The host's `ATC` command (`tools/adt-atc.mjs`) reads the same registry a CHECK uses, one issue per finding, with:
+  - the rule's key as check id and message id;
+  - the rule's title as check title;
+  - the rule's severity as priority: error 1, warning 2, info 3, as A4H numbers them.
+- `GET /sap/bc/adt/atc/customizing` names the variant (`OSD_ABAPLINT`) and two exemption reasons. `POST …/worklists` answers a new id as `text/plain`.
+- `POST …/runs?worklistId=` answers `FINDING_STATS` as errors,warnings,infos. A worklist id a client makes up (ABAP FS sends `DEFAULT`) becomes a worklist of that name.
+- `GET …/worklists/<id>` lists the objects of the last run and their findings, in A4H's elements and attributes (`test/fixtures/adt-atc-a4h.json`, `test/adt-atc.mjs`). The worklist keeps its objects (`ZOSD_ADT_ATCWL`). Reading it asks the host again, so the findings are those of the source as it is now.
+- A finding's location is the source and the line (`…/source/main#start=7`, or the class include). A4H gives the line alone too.
+- Not served: exemptions, quick fixes, and a finding's documentation.
+- An object the run names and this system does not know is a 404, not a clean result. A class and its include are one object, checked once.
+- One rules run covers all the objects of a request.
+- On osgo the customizing and a new worklist answer. A run, and reading a worklist that has objects, are known gaps, because the Go store has no `ATC`.
+- vsp reads a location as `#start=line,column`, so it shows line 0 for ours, as it does for A4H's `#start=7`.
+
 ## Next
 
 - Values for the 26 no-fixture tools: a table, a CDS view, a function group,

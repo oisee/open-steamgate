@@ -41,7 +41,7 @@ export async function segwRegistrationsOf(store) {
 // TOKENS was one more until 2026-09-25: the editor colours in ABAP now
 // (ZCL_OSD_ABAP_TOKENS, a word list), the same on every host, so the one
 // command that needed a parse per display is gone (host-tools review S1/C2)
-export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH", "PRETTY", "COMPLETE"];
+export const COMMANDS = ["LIST", "READ", "WRITE", "CREATE", "DELETE", "CHECK", "ACTIVATE", "ACTIVATION_STATUS", "RUN_TESTS", "CAPABILITIES", "HISTORY", "REVISION", "OBJECT", "COMMANDS", "SYSTEM", "PACKAGE", "CHECKRUN", "PARSE", "PACKAGES", "SEARCH", "PRETTY", "ATC", "COMPLETE"];
 
 /** What this host can do, as the screen asks it (CAPABILITIES, EV_NOTE):
  *  the editor draws a button only for a command named here. Node holds the
@@ -241,6 +241,13 @@ export class StoreDestination {
           // fallback: "" formatted, "case" only the case, "none" unchanged
           const report = prettyPrintReport(givenText(signature, "IV_SOURCE"), settings);
           return {EV_SOURCE: report.source, EV_JSON: JSON.stringify({fallback: report.fallback})};
+        }
+        case "ATC": {
+          // ATC over this tree's abaplint rules: per object, its findings
+          let input;
+          try { input = JSON.parse(givenText(signature, "IV_JSON") || "{}"); } catch { return refusal("invalid ATC input", "NOT_SUPPORTED"); }
+          const {atcFindings} = await import("./adt-atc.mjs");
+          return {EV_JSON: JSON.stringify(atcFindings(store, Array.isArray(input.objects) ? input.objects : []))};
         }
         case "COMPLETE": {
           // ADT code completion: a proposal list (asx:abap) or the text an

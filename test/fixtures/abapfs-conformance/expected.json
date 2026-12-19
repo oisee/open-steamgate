@@ -158,11 +158,11 @@
       "feature": "Transport search configuration"
     },
     "atc.customizing": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "ATC customizing"
     },
     "atc.run": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "ATC run on an object"
     },
     "debugger.coreDiscovery": {
