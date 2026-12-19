@@ -23,7 +23,8 @@
 // visibility of a global class is "public". A local interface is PROG/PN.
 // Everything else keeps the program's codes, whatever the source.
 //
-// Type text (abapType) beyond what was measured: a table names its kind,
+// Type text (abapType) beyond what was measured -- no A4H case has a table,
+// a range or a generic type, so these spellings are guesses too: a table names its kind,
 // its row and the primary key as declared (`SORTED TABLE OF I WITH UNIQUE
 // KEY TABLE_LINE`, no key for a standard table declared without one, no
 // secondary keys), `RANGE OF x`, generic types as written (ANY, DATA,
@@ -35,7 +36,14 @@
 // Limits: a function module's source is answered empty. The URI names the
 // group, and its module is not a file of its own in the store's registry
 // (as for completion), so the lookup has nothing to look in. A source that
-// does not parse is repaired first (repair(), below), keeping positions.
+// does not parse is repaired first (repair(), below): unknown statements
+// and ones that swallowed a closing statement are blanked, blocks left open
+// are closed before the closer that ends their parent (or before the next
+// class, interface, form or method) or at the end of the file, closers
+// without an opener are blanked. Gaps: a block left open inside a block of
+// its own kind (an IF in an IF) is closed late, at its parent's closer, not
+// where it was meant to end; a closer spanning lines is not blanked; ELSE,
+// WHEN and CATCH are not checked against their block.
 import * as abaplint from "@abaplint/core";
 import {LSPLookup} from "@abaplint/core/build/src/lsp/_lookup.js";
 import {LSPUtils} from "@abaplint/core/build/src/lsp/_lsp_utils.js";
@@ -83,12 +91,12 @@ function typeBody(type, own) {
     const inner = typeBody(type.getType());
     return inner === "" ? "REF TO DATA" : "REF TO " + inner;
   }
-  // a named type; a component's own name (ty_s-carrid) and abaplint's
-  // markers (FORM:UNTYPED) are not one, the type is spelled out as A4H does;
-  // a type does not name itself, also not as LCL=>TY
+  // a named type; a component's own name (ty_s-carrid) is not one, the
+  // type is spelled out as A4H does; a type does not name itself, also not
+  // as LCL=>TY (abaplint's FORM:UNTYPED is a voided name, below)
   const qualified = type.getQualifiedName?.();
   const self = (q) => [q, q.split("=>").pop()].includes(String(own ?? "").toUpperCase());
-  if (qualified && !/[-:]/.test(qualified.replace("=>", "")) && !self(qualified.toUpperCase())) return qualified.toUpperCase();
+  if (qualified && !qualified.includes("-") && !self(qualified.toUpperCase())) return qualified.toUpperCase();
   const length = (code) => `${code} LENGTH ${type.getLength()}`;
   if (type instanceof BasicTypes.CharacterType) return length("C");
   if (type instanceof BasicTypes.NumericType) return length("N");
@@ -474,10 +482,11 @@ export async function elementInfo({source, line, column, filename, withFile}) {
 // it swallowed), again until none is left; a block opened and not closed
 // gets its closing statement right after it, and a closing statement
 // without its opening one is blanked. The cursor's own unknown statement
-// keeps the name under the cursor as `WRITE name.`, the WRITE appended to
-// the line before. Undefined: the cursor is on nothing that would survive.
+// keeps the name under the cursor as `WRITE name.` (WRITE in the blanked
+// span before the name, or inserted before it with the cursor moved). Undefined: the cursor is on nothing that would survive.
 export function repair(text, filename, line, column) {
-  if (statementsOf(text, filename)?.structure !== undefined) return {text, column};
+  const first = statementsOf(text, filename);
+  if (first?.structure !== undefined && !first.statements.some((st) => st.get() instanceof abaplint.Unknown)) return {text, column};
   let lines = text.split("\n");
   let own;
   for (let round = 0; round < 8; round++) {
@@ -493,7 +502,10 @@ export function repair(text, filename, line, column) {
       const end = st.getEnd();
       const at = new abaplint.Position(line, column + 1);
       const mine = !at.isBefore(start) && !end.isBefore(at);
-      if (mine && own === undefined) own = cursorChain(lines[line - 1], column);
+      if (mine && own === undefined) {
+        own = cursorChain(lines[line - 1], column);
+        if (own !== null) own.start = start;
+      }
       const lastRow = end.getRow() > start.getRow() && !(mine && end.getRow() === line) ? end.getRow() - 1 : end.getRow();
       for (let row = start.getRow(); row <= lastRow; row++) {
         const from = row === start.getRow() ? start.getCol() - 1 : 0;
@@ -503,10 +515,17 @@ export function repair(text, filename, line, column) {
     }
   }
   if (own !== undefined) {
-    if (own === null || line < 2 || /["*]/.test(lines[line - 2])) return undefined;
+    if (own === null) return undefined;
     const row = lines[line - 1];
-    lines[line - 2] += " WRITE";
     lines[line - 1] = row.slice(0, own.from) + own.chain + "." + row.slice(own.from + own.chain.length + 1);
+    // WRITE inside the statement's own blanked span when there is room
+    // before the name (no column moves); else WRITE goes in right before
+    // the name and the cursor moves along. Never on another line, so a
+    // comment or an earlier statement on any line does not matter
+    const spanStart = own.start.getRow() === line ? own.start.getCol() - 1 : 0;
+    const current = lines[line - 1];
+    if (own.from - spanStart >= 6) lines[line - 1] = current.slice(0, own.from - 6) + "WRITE " + current.slice(own.from);
+    else { lines[line - 1] = current.slice(0, own.from) + "WRITE " + current.slice(own.from); column += 6; }
   }
   const closed = closeBlocks(lines, filename, line, column);
   return {text: closed.lines.join("\n"), column: closed.column};
@@ -529,25 +548,43 @@ const OPENS = {Loop: "ENDLOOP", If: "ENDIF", Do: "ENDDO", While: "ENDWHILE", Cas
   ClassDefinition: "ENDCLASS", Interface: "ENDINTERFACE", FunctionModule: "ENDFUNCTION", Module: "ENDMODULE",
   At: "ENDAT", AtFirst: "ENDAT", AtLast: "ENDAT", SelectLoop: "ENDSELECT", With: "ENDWITH", Provide: "ENDPROVIDE",
   CatchSystemExceptions: "ENDCATCH", Define: "END-OF-DEFINITION"};
+const TOP = new Set(["ClassDefinition", "ClassImplementation", "Interface", "Form", "FunctionModule", "Module", "Define"]);
 const closerOf = (kind) => kind.toUpperCase();
 const CLOSERS = new Map(Object.values(OPENS).map((text) => [text.replace(/-/g, ""), text]));
 
+// a stack walk: a closer whose opener is not on top closes the blocks
+// above it just before it, at the end of the statement that precedes it
+// (after its period); blocks still open at the end are closed on a line of
+// their own after the last. A closer with no opener at all is blanked.
 function closeBlocks(lines, filename, line, column) {
   const parsed = statementsOf(lines.join("\n"), filename);
   if (parsed === undefined || parsed.structure !== undefined) return {lines, column};
   const open = [];
   const inserts = [];
   const blanks = [];
+  let previous;
   for (const st of parsed.statements) {
     const kind = st.get().constructor.name;
-    if (OPENS[kind] !== undefined) { open.push({st, closer: OPENS[kind]}); continue; }
+    if (kind === "Comment" || kind === "Empty") continue;
     const closes = CLOSERS.get(closerOf(kind));
-    if (closes === undefined) continue;
-    const index = open.map((o) => o.closer).lastIndexOf(closes);
-    if (index < 0) { blanks.push(st); continue; }
-    inserts.push(...open.splice(index).slice(1));
+    // a block that does not nest closes what is still open where it starts:
+    // a class, an interface, a form ... everything; a method everything
+    // inside the class implementation it belongs to
+    const keep = TOP.has(kind) ? 0 : kind === "MethodImplementation" ? open.lastIndexOf("ENDCLASS") + 1 : open.length;
+    if (keep < open.length) {
+      inserts.push({at: previous?.getEnd() ?? st.getStart(), text: open.splice(keep).reverse().map((c) => ` ${c}.`).join("")});
+    }
+    if (OPENS[kind] !== undefined) open.push(OPENS[kind]);
+    else if (closes !== undefined) {
+      const index = open.lastIndexOf(closes);
+      if (index < 0) blanks.push(st);
+      else {
+        const above = open.splice(index).slice(1).reverse();
+        if (above.length > 0) inserts.push({at: previous?.getEnd() ?? st.getStart(), text: above.map((c) => ` ${c}.`).join("")});
+      }
+    }
+    previous = st;
   }
-  inserts.push(...open);
   const out = lines.slice();
   for (const st of blanks) {
     const start = st.getStart();
@@ -556,15 +593,14 @@ function closeBlocks(lines, filename, line, column) {
     const row = out[start.getRow() - 1];
     out[start.getRow() - 1] = row.slice(0, start.getCol() - 1) + " ".repeat(end.getCol() - start.getCol()) + row.slice(end.getCol() - 1);
   }
-  // right after the opener's period; a cursor later on that line moves along
-  inserts.sort((a, b) => (a.st.getEnd().isBefore(b.st.getEnd()) ? 1 : -1));
-  for (const {st, closer} of inserts) {
-    const end = st.getEnd();
-    const row = out[end.getRow() - 1];
-    const add = ` ${closer}.`;
-    out[end.getRow() - 1] = row.slice(0, end.getCol() - 1) + add + row.slice(end.getCol() - 1);
-    if (end.getRow() === line && column >= end.getCol() - 1) column += add.length;
+  // bottom up, so the positions still to come stay where they were
+  inserts.sort((a, b) => (a.at.isBefore(b.at) ? 1 : -1));
+  for (const {at, text} of inserts) {
+    const row = out[at.getRow() - 1];
+    out[at.getRow() - 1] = row.slice(0, at.getCol() - 1) + text + row.slice(at.getCol() - 1);
+    if (at.getRow() === line && column >= at.getCol() - 1) column += text.length;
   }
+  if (open.length > 0) out.push(open.reverse().map((c) => `${c}.`).join(" "));
   return {lines: out, column};
 }
 

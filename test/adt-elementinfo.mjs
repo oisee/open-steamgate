@@ -2,7 +2,7 @@
 // (test/fixtures/adt-elementinfo-a4h.json): every case byte for byte.
 import {expect} from "chai";
 import {readFileSync} from "node:fs";
-import {elementInfo, typeText} from "../tools/osd-elementinfo.mjs";
+import {elementInfo, typeText, repair} from "../tools/osd-elementinfo.mjs";
 import {singleFile} from "../tools/osd-complete.mjs";
 import * as abaplint from "@abaplint/core";
 
@@ -130,5 +130,62 @@ ENDCLASS.`;
   it("8: a global class source answers CLAS/OM (a guess, see the module header)", async () => {
     const source = "CLASS zcl_x DEFINITION PUBLIC CREATE PUBLIC.\n  PUBLIC SECTION.\n    METHODS run.\nENDCLASS.\nCLASS zcl_x IMPLEMENTATION.\n  METHOD run.\n    @@run( ).\n  ENDMETHOD.\nENDCLASS.";
     expect(await at(source, "zcl_x.clas.abap")).to.match(/^<\?xml version="1\.0" encoding="utf-8"\?><abapsource:elementInfo adtcore:type="CLAS\/OM" adtcore:name="RUN" /);
+  });
+});
+
+describe("ADT element info (critic round 2)", () => {
+  const at = (source, filename = "z.prog.abap") => {
+    const lines = source.split("\n");
+    const line = lines.findIndex((l) => l.includes("@@")) + 1;
+    return elementInfo({source: source.replace("@@", ""), line, column: lines[line - 1].indexOf("@@"), filename, withFile: singleFile(filename)});
+  };
+  const MV = 'adtcore:type="PROG/PLA" adtcore:name="MV"';
+  const head = "REPORT z.\nCLASS lcl DEFINITION.\n  PUBLIC SECTION.\n    DATA mv TYPE i.\n    METHODS a.\n    METHODS b.\nENDCLASS.\nCLASS lcl IMPLEMENTATION.\n";
+  for (const [name, cursorIn] of [["the open method's body", "b"], ["an earlier method", "a"]]) {
+    const a = `  METHOD a.\n    ${cursorIn === "a" ? "@@" : ""}mv = 1.\n  ENDMETHOD.\n`;
+    const body = `  METHOD b.\n    ${cursorIn === "b" ? "@@" : ""}mv = 2.\n    mv = 3.\n`;
+    it(`1: METHOD b without ENDMETHOD before ENDCLASS, cursor in ${name}`, async () => {
+      expect(await at(head + a + body + "ENDCLASS.")).to.include(MV);
+    });
+    it(`1: METHOD b open at the end of the file, cursor in ${name}`, async () => {
+      expect(await at(head + a + body)).to.include(MV);
+    });
+  }
+  it("1: CLASS lcl DEFINITION open before the next class's PUBLIC SECTION", async () => {
+    const source = "REPORT z.\nCLASS lcx DEFINITION.\nCLASS lcl DEFINITION.\n  PUBLIC SECTION.\n    DATA mv TYPE i.\n    METHODS a.\nENDCLASS.\n"
+      + "CLASS lcl IMPLEMENTATION.\n  METHOD a.\n    @@mv = 1.\n  ENDMETHOD.\nENDCLASS.";
+    expect(await at(source)).to.include(MV);
+  });
+  const cursorLine = (text) => head + `  METHOD a.\n${text}\n  ENDMETHOD.\n  METHOD b.\n  ENDMETHOD.\nENDCLASS.`;
+  it("2: an earlier statement on the cursor's line, the cursor's own unfinished", async () => {
+    expect(await at(cursorLine("    mv = 1. mv = mv * 2 + @@mv +"))).to.include(MV);
+    expect(await at(cursorLine("    mv = 1. @@mv = mv +"))).to.include(MV);
+  });
+  it("2: with room before the name, WRITE goes into the blanks and no column moves", () => {
+    const source = cursorLine("    mv = 1 + mv +").replace("@@", "");
+    const line = source.split("\n").indexOf("    mv = 1 + mv +") + 1;
+    const got = repair(source, "z.prog.abap", line, 13);
+    expect(got.column).to.equal(13);
+    expect(got.text.split("\n")[line - 1].trimEnd()).to.equal("       WRITE mv.");
+  });
+  it("3: the line before does not matter, a comment line neither", async () => {
+    for (const before of ["    mv = mv * 2.", "    WRITE '*'.", "    WRITE '\"'.", "    mv = 1. \" note"]) {
+      expect(await at(cursorLine(`${before}\n    @@mv = mv +`)), before).to.include(MV);
+    }
+    expect(await at(cursorLine("* a comment line\n    @@mv = mv +"))).to.include(MV);
+  });
+  it("4: a broken statement on line 1", async () => {
+    expect(await at("DATA lv TYPE i. lv = 1 + 1 + @@lv +")).to.include('adtcore:name="LV"');
+    expect(await at("DATA lv TYPE i. @@lv = lv +")).to.include('adtcore:name="LV"');
+  });
+});
+
+describe("ADT element info (critic round 2, more)", () => {
+  it("1: CLASS lcl DEFINITION without ENDCLASS before its IMPLEMENTATION", async () => {
+    const source = "REPORT z.\nCLASS lcl DEFINITION.\n  PUBLIC SECTION.\n    DATA mv TYPE i.\n    METHODS a.\n"
+      + "CLASS lcl IMPLEMENTATION.\n  METHOD a.\n    mv = 1.\n  ENDMETHOD.\nENDCLASS.";
+    const lines = source.split("\n");
+    expect(await elementInfo({source, line: 8, column: lines[7].indexOf("mv"), filename: FILE, withFile: singleFile(FILE)}))
+      .to.include('adtcore:type="PROG/PLA" adtcore:name="MV"');
   });
 });
