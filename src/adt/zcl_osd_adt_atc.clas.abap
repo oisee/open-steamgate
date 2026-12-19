@@ -48,6 +48,8 @@ CLASS zcl_osd_adt_atc DEFINITION PUBLIC FINAL CREATE PUBLIC.
     "! function group's modules name their parent (a program include is
     "! programs/includes, an object of its own)
     CLASS-METHODS object_path IMPORTING iv_path TYPE string RETURNING VALUE(rv_path) TYPE string.
+    "! an object the host does not have is not a clean one: 404
+    CLASS-METHODS refuse_unknown IMPORTING it_objects TYPE tt_object RAISING zcx_osd_adt.
     "! A4H's stamp: seconds and Z
     CLASS-METHODS stamp_of IMPORTING iv_iso TYPE string RETURNING VALUE(rv_stamp) TYPE string.
     CLASS-METHODS worklist IMPORTING iv_id TYPE string iv_stamp TYPE string it_objects TYPE tt_object
@@ -237,6 +239,15 @@ CLASS zcl_osd_adt_atc IMPLEMENTATION.
     rv_stamp = stamp_of( zcl_osd_adt_feeds=>now_iso( ) ).
   ENDMETHOD.
 
+  METHOD refuse_unknown.
+    DATA ls_object TYPE ty_object.
+    DATA lx_error TYPE REF TO zcx_osd_adt.
+    LOOP AT it_objects INTO ls_object WHERE found = abap_false.
+      lx_error = zcx_osd_adt=>not_found( |ATC object { ls_object-type } { ls_object-name }| ).
+      RAISE EXCEPTION lx_error.
+    ENDLOOP.
+  ENDMETHOD.
+
   METHOD stamp_of.
     rv_stamp = iv_iso.
     IF strlen( rv_stamp ) > 19.
@@ -315,6 +326,7 @@ CLASS zcl_osd_adt_atc IMPLEMENTATION.
       ENDIF.
       lv_json = objects_json( is_request-body ).
       lt_objects = ask( lv_json ).
+      refuse_unknown( lt_objects ).
       ls_row-objects = lv_json.
       ls_row-stamp = stamp( ).
       MODIFY zosd_adt_atcwl FROM ls_row.

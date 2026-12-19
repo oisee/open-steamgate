@@ -70,10 +70,24 @@ CLASS ltcl_atc IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD unknown_object.
-*   an object this system does not know is not a clean one
+*   a known shape whose object the host does not have (found = false) is
+*   refused; one it has passes
+    DATA lt_objects TYPE zcl_osd_adt_atc=>tt_object.
+    DATA ls_object TYPE zcl_osd_adt_atc=>ty_object.
+    ls_object-type = `CLAS`.
+    ls_object-name = `ZCL_THERE`.
+    ls_object-found = abap_true.
+    APPEND ls_object TO lt_objects.
     TRY.
-        zcl_osd_adt_atc=>objects_json( cl_abap_codepage=>convert_to(
-          `<atc:run xmlns:atc="http://www.sap.com/adt/atc"><adtcore:objectReference xmlns:adtcore="http://www.sap.com/adt/core" adtcore:uri="/sap/bc/adt/nothing/here"/></atc:run>` ) ).
+        zcl_osd_adt_atc=>refuse_unknown( lt_objects ).
+      CATCH zcx_osd_adt.
+        cl_abap_unit_assert=>fail( `a known object is not refused` ).
+    ENDTRY.
+    ls_object-name = `ZCL_NOPE`.
+    ls_object-found = abap_false.
+    APPEND ls_object TO lt_objects.
+    TRY.
+        zcl_osd_adt_atc=>refuse_unknown( lt_objects ).
         cl_abap_unit_assert=>fail( `an unknown object is refused` ).
       CATCH zcx_osd_adt.
         RETURN.

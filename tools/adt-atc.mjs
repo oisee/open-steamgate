@@ -22,16 +22,20 @@ const uriOf = (type, name) => TYPES[type]?.adt === undefined ? undefined
 // include or module, by its file) and the line. A4H gives the line alone
 // (start=7, inside the method); so does this, in the whole source, because
 // a column is 0-based in ADT and 1-based here
-function locationOf(type, name, file, line) {
+export function locationOf(type, name, file, line) {
   const base = uriOf(type, name) ?? "";
   const base_ = (file ?? "").split("/").pop();
   const include = /\.clas\.([a-z_]+)\.abap$/.exec(base_)?.[1];
   if (include !== undefined && CLASS_INCLUDES[include] !== undefined) return `${base}/includes/${CLASS_INCLUDES[include]}#start=${line}`;
-  const part = /\.fugr\.([^.]+)\.abap$/.exec(base_)?.[1];
-  if (type === "FUGR" && part !== undefined) {
-    // L<group>... is one of the group's includes, anything else a module
-    const group = String(name).toLowerCase().replace(/^\/[^/]*\//, "");
-    const kind = part.startsWith(`l${group}`) ? "includes" : "fmodules";
+  const raw = /\.fugr\.([^.]+)\.abap$/.exec(base_)?.[1];
+  if (type === "FUGR" && raw !== undefined) {
+    // a file name writes a namespace's slashes as #; SAPL<group> is the
+    // group's main program, L<group>... one of its includes, anything
+    // else a module
+    const part = raw.replaceAll("#", "/");
+    const [, ns = "", group] = /^(\/[^/]+\/)?(.*)$/.exec(String(name).toLowerCase());
+    if (part === `${ns}sapl${group}`) return `${base}/source/main#start=${line}`;
+    const kind = part.startsWith(`${ns}l${group}`) ? "includes" : "fmodules";
     return `${base}/${kind}/${encodeURIComponent(part)}/source/main#start=${line}`;
   }
   return `${base}/source/main#start=${line}`;

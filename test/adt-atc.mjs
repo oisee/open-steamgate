@@ -73,6 +73,13 @@ describe("ATC over abaplint (host)", () => {
     expect(clas.findings.map((f) => f.location)).to.deep.equal(["/sap/bc/adt/oo/classes/zcl_atc_demo/includes/implementations#start=5"]);
     expect(fugr.findings.map((f) => f.location)).to.deep.equal(["/sap/bc/adt/functions/groups/zfg/includes/lzfgtop/source/main#start=2"]);
   });
+  it("a function group's main program, a module and a namespace", async () => {
+    const {locationOf} = await import("../tools/adt-atc.mjs");
+    expect(locationOf("FUGR", "ZFG", "/src/zfg.fugr.saplzfg.abap", 1)).to.equal("/sap/bc/adt/functions/groups/zfg/source/main#start=1");
+    expect(locationOf("FUGR", "ZFG", "/src/zfg.fugr.z_do_it.abap", 3)).to.equal("/sap/bc/adt/functions/groups/zfg/fmodules/z_do_it/source/main#start=3");
+    expect(locationOf("FUGR", "/NS/ZFG", "/src/#ns#zfg.fugr.#ns#lzfgtop.abap", 2))
+      .to.equal("/sap/bc/adt/functions/groups/%2Fns%2Fzfg/includes/%2Fns%2Flzfgtop/source/main#start=2");
+  });
 });
 
 // the element and attribute names of a document, in order of first use
