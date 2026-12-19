@@ -207,6 +207,16 @@ vsp `GetAPIReleaseState` now passes (`ZCL_OSD_ADT_APIRELEASE`): one more pass in
 - Only a class is measured. Every other type gets a class's behaviour and contracts, which is a guess: A4H very likely answers a program or a CDS view differently.
 - A URI whose collection this system does not know is a 404. A4H answers 200 for anything.
 
+## Measured, 2026-12-19: traces
+
+vsp `GetSQLTraceState`, `ListSQLTraces` and `ListTraces` now pass (`ZCL_OSD_ADT_TRACES`): three more passes in the expected file.
+
+- The answers have A4H's shapes and content types (`test/fixtures/adt-traces-a4h.json` with the host, the times and the STMC system id replaced; ABAP Unit `ltcl_traces`; conformance Y1-Y5).
+- `GET st05/trace/state` is one instance, `<sy-host>_<SID>_00`. Only the SQL type can be on. It is the host's trace ring (`DESTINATION 'SQLTRACE'`), the one the ST05 page switches. The other seven types are always off. The ring does not record when it was switched, so `modificationDateTime` is `1970-01-01T00:00:00Z` and `modificationUser` is empty. Without the destination (a system, or a host without the ring) the SQL trace reads as off. The Go host does not compile the call: it replaces the method's TRY block with a stub that raises, so the state route dumps there and Y1 is a known gap.
+- `GET st05/trace/directory` is a link, as on A4H, where 7.58 lists no traces there. It points at this system's ST05 page, `/sap/bc/osd/st05/`, and the link is relative because a route does not see the scheme the client used. `user` and `$top` change nothing, as on A4H. A PUT or POST that would switch the trace is not served (404 from the host), since vsp only reads.
+- `GET runtime/traces/abaptraces` and `.../requests` are A4H's empty feeds, with this system's SID and the current UTC time. The list is always empty because this system records no ABAP runtime trace. `GetTrace` therefore has nothing to read.
+- `GET .../abaptraces/parameters` is a 405, as on A4H. The collections are not in discovery yet.
+
 ## Next
 
 - Values for the 26 no-fixture tools: a table, a CDS view, a function group,
