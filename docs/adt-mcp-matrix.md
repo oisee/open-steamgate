@@ -77,8 +77,8 @@ The 19 gaps are 404s, by ADT area:
 | UI5 repository | `UI5ListApps` |
 | vsp's WebSocket bridge (ZADT_VSP) | `GetTextElements`, `GetVariants`, `GitTypes` |
 
-The last row is vsp's own server part on the system (`ZADT_VSP`). It is a
-gap here only because the oracle has it installed.
+The last row is vsp's own server part on the system (`ZADT_VSP`). Since
+2026-12-23 it runs here too, as `packs/vsp` (see "VSP bridge" below).
 
 ## Measured, 2026-12-17
 
@@ -281,9 +281,9 @@ host's subscribe then failed after `on_start`, so the upgrade answered 503.
 
 Test: `test/vsp-bridge.mjs` opens the socket the way vsp does and checks the
 welcome, the three actions in vsp's Go shapes, and an action or domain that
-is not served. The matrix verdicts of the three tools stay `gap` until a
-harness run against a build with the pack measures them
-(`--update-expected`).
+is not served. Measured 2026-12-23 on i10 (osg-builder): vsp v2.62.1, run by the
+harness against a build with the pack, answers all three tools over the
+socket. The expected file has them as `pass`: 56 pass and 14 gap, up from 53 and 17.
 
 ## Next
 
