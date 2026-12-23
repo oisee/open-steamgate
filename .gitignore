@@ -58,6 +58,8 @@ local/
 # what a pack fetches rather than carries (tools/osd-fetch.mjs): the folder
 # named upstream/ by convention, and the marker saying which commit it holds
 packs/*/upstream
+# a second fetched folder of a pack, e.g. the repository root's LICENSE (packs/vsp)
+packs/*/upstream-*
 packs/*/games
 packs/*/.osd-fetched.json
 packs/*/.osd-fetch-*

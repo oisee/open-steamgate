@@ -114,18 +114,20 @@ export function inventoryThirdParties(seedRoot, sourceRoot) {
     });
   }
   // oisee/vibing-steampunk (packs/vsp), MIT: vsp's ZADT_VSP server part,
-  // fetched, plus the overlay in packs/vsp/src that copies parts of it. Its
-  // LICENSE differs from this repository's in the year only (2025-2026),
-  // measured at the pinned commit, so the text is that one with the year.
+  // fetched, plus the overlay in packs/vsp/src that copies parts of it. The
+  // licence is vsp's own LICENSE, fetched at the same pinned commit into
+  // packs/vsp/upstream-root, so it cannot drift from what was fetched.
   const vspSources = JSON.parse(readFileSync(new URL("../packs/vsp/osd-pack.json", import.meta.url), "utf8")).sources;
   const coveredVsp = vspSources.map(({folder}) => `packs/vsp/${folder}`)
     .filter((folder) => existsSync(join(seedRoot, folder)));
   if (coveredVsp.length > 0) {
+    const licenseFile = "packs/vsp/upstream-root/LICENSE";
+    const licensePath = [seedRoot, sourceRoot].map((root) => join(root, licenseFile)).find((file) => existsSync(file));
     entries.push({
       name: "oisee/vibing-steampunk ZADT_VSP", path: coveredVsp[0], id: "MIT", declared: "",
-      licenseText: readFileSync(join(sourceRoot, "LICENSE"), "utf8").trim().replace("Copyright (c) 2026 ", "Copyright (c) 2025-2026 "),
-      licenseFile: "", issues: [],
-      note: `Covers fetched folders: ${coveredVsp.join(", ")}, and the overlay classes in packs/vsp/src that copy parts of them. LICENSE from https://github.com/oisee/vibing-steampunk at ${vspSources[0].ref}; the repository root is outside the fetched source folder`,
+      licenseText: licensePath === undefined ? "" : readFileSync(licensePath, "utf8").trim(),
+      licenseFile, issues: licensePath === undefined ? [`${licenseFile} not fetched (node tools/osd-fetch.mjs vsp)`] : [],
+      note: `Covers fetched folders: ${coveredVsp.join(", ")}, and the overlay classes in packs/vsp/src that copy parts of them. LICENSE from https://github.com/oisee/vibing-steampunk at ${vspSources[0].ref}`,
     });
   }
   // SAP-samples/abap-platform-refscen-flight (packs/rap-flight), Apache-2.0

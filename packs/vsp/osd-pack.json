@@ -22,6 +22,15 @@
         "^zvsp_[a-z_]+\\.prog\\.",
         "^zadt_test_[a-z_]+\\.prog\\."
       ]
+    },
+    {
+      "folder": "upstream-root",
+      "repo": "https://github.com/oisee/vibing-steampunk",
+      "ref": "ef90a07640279792b817de137710a2b0963d82c8",
+      "path": "",
+      "exclude": [
+        "^(?!LICENSE$)"
+      ]
     }
   ]
 }

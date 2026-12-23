@@ -16,3 +16,13 @@ To move the pin, change `ref` in the manifest and fetch again. Then diff
 `upstream/zcl_vsp_report_service.clas.abap` against the overlay's copies of
 `handle_get_text_elements` and `handle_get_variants`: they are upstream's
 apart from the text-pool read and the `PROGNAME` type.
+
+The manifest's second source fetches only vsp's `LICENSE`, at the same
+commit, into `upstream-root/`. The licence notices
+(`scripts/third-party-notices.mjs`) read it from there.
+
+`CL_ABAP_DOCU`, `CX_ABAP_DOCU_CONVERSION`, `ABAPDOCU_HTML_TAB` (in `src/`) and
+`VARID` (in `src/ddic/`) are stand-ins for SAP-named objects, written for
+the pack. A pack wins a name it shares with a library, so a future
+definition of any of them in open-abap-core would be shadowed by the pack.
+Delete the stand-in when that happens.

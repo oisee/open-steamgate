@@ -88,7 +88,7 @@ describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
     expect(answer.success, JSON.stringify(answer)).to.equal(true);
     expect(answer.data).to.deep.equal({
       program: "ZOSD_VSP_TEXTS", language: "E",
-      selection_texts: {P_CARR: "Airline carrier"},
+      selection_texts: {P_CARR: "Airline carrier", P_DDIC: "."},
       text_symbols: {"001": "Bridge text symbol"},
       heading_texts: {},
     });

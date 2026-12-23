@@ -3,9 +3,10 @@
 "! through the abapGit installed on the system; its getTypes asks
 "! ZCL_ABAPGIT_OBJECTS=>SUPPORTED_LIST, and that pulls in the whole of
 "! abapGit, which this runtime carries only a few utilities of. Here
-"! getTypes answers the object types this system's object store holds in
-"! abapGit's format (ZCL_OSD_ADT_TYPES, the list ADT's object types come
-"! from), in upstream's shape: {"count":n,"types":["CLAS",...]}. Every
+"! getTypes answers ZCL_OSD_ADT_TYPES=>ALL( ), the fixed list ADT's object
+"! types come from (17 types today), without INCL: an include is serialized
+"! by abapGit as a PROG and is no object type in its list. Sorted, in
+"! upstream's shape: {"count":n,"types":["CLAS",...]}. Every
 "! other action of upstream answers NOT_AVAILABLE; an action upstream does
 "! not know answers as upstream does (GIT_ERROR, "Unknown action").
 CLASS zcl_vsp_git_service DEFINITION

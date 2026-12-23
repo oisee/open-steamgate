@@ -26,6 +26,12 @@
      <ENTRY>Airline carrier</ENTRY>
      <LENGTH>23</LENGTH>
     </item>
+    <item>
+     <ID>S</ID>
+     <KEY>P_DDIC</KEY>
+     <ENTRY>D       .</ENTRY>
+     <LENGTH>9</LENGTH>
+    </item>
    </TPOOL>
   </asx:values>
  </asx:abap>

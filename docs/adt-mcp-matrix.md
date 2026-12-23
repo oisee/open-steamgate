@@ -64,7 +64,7 @@ same as the oracle's is not compared yet.
 | osd-only | 1 (`DebuggerListen`: the oracle's RFC transport was not set up) |
 | no-fixture | 26 |
 
-The 19 gaps are 404s, by ADT area:
+The 19 gaps of that run were 404s, by ADT area (each later section says which have closed):
 
 | area | vsp tools |
 |---|---|
@@ -77,8 +77,9 @@ The 19 gaps are 404s, by ADT area:
 | UI5 repository | `UI5ListApps` |
 | vsp's WebSocket bridge (ZADT_VSP) | `GetTextElements`, `GetVariants`, `GitTypes` |
 
-The last row is vsp's own server part on the system (`ZADT_VSP`). Since
-2026-12-23 it runs here too, as `packs/vsp` (see "VSP bridge" below).
+The last row is vsp's own server part on the system (`ZADT_VSP`), not an
+ADT route. The three tools have passed since 2026-12-23, when it began to
+run here as `packs/vsp` (see "VSP bridge" below).
 
 ## Measured, 2026-12-17
 
@@ -249,7 +250,7 @@ This system runs that server part as vsp ships it, in `packs/vsp`. The
 pack does not reimplement it. The manifest fetches `src/` of
 [oisee/vibing-steampunk](https://github.com/oisee/vibing-steampunk) at
 commit `ef90a076` (MIT) into `packs/vsp/upstream/`. Run
-`node tools/osd-fetch.mjs vsp` (CI fetches every pack). The SAPC object
+`node tools/osd-fetch.mjs vsp` (CI fetches every pack). A second source fetches only vsp's `LICENSE` into `packs/vsp/upstream-root/`, for the licence notices. The SAPC object
 mounts the handler at the same path as on a system (`tools/osd-icf.mjs`,
 `tools/osd-apc.mjs`), with `cl_apc_wsp_ext_stateful_base` from
 open-abap-apc. The upgrade checks no credentials. vsp's basic
@@ -263,7 +264,7 @@ Taken as is: the handler `ZCL_VSP_APC_HANDLER` (welcome, framing, routing,
 | object | why |
 |---|---|
 | `ZCL_VSP_REPORT_SERVICE` | It keeps upstream's `getTextElements` and `getVariants` with two changes. The text pool is read through `ZCL_OSD_TEXTPOOL`, because `READ TEXTPOOL` is a transpiler todo that throws a JavaScript error no `CATCH` takes, and that would close the socket. A selection text gets back the 8 flag characters that abapGit drops, so upstream's strip still works. `runReport`, `getJobStatus` and `getSpoolOutput` need XBP jobs, the spool and `INDX`, and `setTextElements` needs `INSERT TEXTPOOL`. These four answer `NOT_AVAILABLE`. |
-| `ZCL_VSP_GIT_SERVICE` | Upstream asks `ZCL_ABAPGIT_OBJECTS=>SUPPORTED_LIST`, which needs all of abapGit. `getTypes` answers the types this system's store holds in abapGit format (`ZCL_OSD_ADT_TYPES`, without `INCL`), sorted, as `{count, types}`. The other git actions answer `NOT_AVAILABLE`. |
+| `ZCL_VSP_GIT_SERVICE` | Upstream asks `ZCL_ABAPGIT_OBJECTS=>SUPPORTED_LIST`, which needs all of abapGit. `getTypes` answers `ZCL_OSD_ADT_TYPES=>all( )`, the fixed list ADT's object types come from (17 types). `INCL` is left out, because abapGit serializes an include as a `PROG` and has no type of its own for it. The list is sorted and answered as `{count, types}`. The other git actions answer `NOT_AVAILABLE`. |
 | `ZCL_VSP_RFC_SERVICE`, `_DEBUG_`, `_AMDP_` | The handler creates these statically, so stubs keep their domains, and every action answers `NOT_AVAILABLE`. |
 | `VARID` (table), `CL_ABAP_DOCU`, `CX_ABAP_DOCU_CONVERSION`, `ABAPDOCU_HTML_TAB` | These are stand-ins. `VARID` has the four columns `getVariants` reads. The keyword documentation is not here, so `system.get_abap_help` answers `found: false`. |
 | `ZOSD_VSP_TEXTS` + `data/varid.tabu.json` | A report with a text pool and two variants, for the test. |
@@ -283,7 +284,11 @@ Test: `test/vsp-bridge.mjs` opens the socket the way vsp does and checks the
 welcome, the three actions in vsp's Go shapes, and an action or domain that
 is not served. Measured 2026-12-23 on i10 (osg-builder): vsp v2.62.1, run by the
 harness against a build with the pack, answers all three tools over the
-socket. The expected file has them as `pass`: 56 pass and 14 gap, up from 53 and 17.
+socket. The run, with the oracle, counted 56 pass, 14 gap and 26
+no-fixture. The expected file counts differently, because it records
+verdicts carried over from the earlier runs: it now has the three as `pass`,
+55 pass and 1 gap against 52 and 4 on `main` (26 no-fixture, 13 unmeasured
+and 1 osd-only on both).
 
 ## Next
 
