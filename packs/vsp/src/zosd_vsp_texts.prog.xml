@@ -29,8 +29,9 @@
     <item>
      <ID>S</ID>
      <KEY>P_DDIC</KEY>
-     <ENTRY>D       .</ENTRY>
+     <ENTRY>.</ENTRY>
      <LENGTH>9</LENGTH>
+     <SPLIT>D</SPLIT>
     </item>
    </TPOOL>
   </asx:values>

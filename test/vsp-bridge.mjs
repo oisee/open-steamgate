@@ -109,7 +109,7 @@ describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
       {name: "DEFAULT", protected: false}, {name: "LOCKED", protected: true}]});
   });
 
-  it("git.getTypes: the store's object types, {count, types}", async () => {
+  it("git.getTypes: ZCL_OSD_ADT_TYPES=>all( ) without INCL, {count, types}", async () => {
     const answer = await ask("git", "getTypes");
     expect(answer.success, JSON.stringify(answer)).to.equal(true);
     expect(answer.data.count).to.equal(answer.data.types.length);

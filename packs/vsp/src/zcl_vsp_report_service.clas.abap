@@ -5,8 +5,7 @@
 "! read through ZCL_OSD_TEXTPOOL instead of READ TEXTPOOL (a transpiler
 "! todo that throws a JavaScript error no CATCH takes, which would close
 "! the socket; a selection text gets back the 8 characters of flags
-"! abapGit drops, unless its XML kept them), and PROGNAME is written as
-"! its CHAR 40. VARID is the
+"! abapGit drops), and PROGNAME is written as its CHAR 40. VARID is the
 "! pack's own stand-in table (src/ddic). Not served: runReport,
 "! getJobStatus, getSpoolOutput (background jobs through the XBP BAPIs,
 "! the spool, INDX) and setTextElements (INSERT TEXTPOOL, also a todo):
@@ -87,7 +86,6 @@ CLASS zcl_vsp_report_service IMPLEMENTATION.
     DATA lt_osd_pool TYPE zcl_osd_textpool=>ty_pool.
     DATA ls_osd_text LIKE LINE OF lt_osd_pool.
     DATA ls_textpool LIKE LINE OF lt_textpool.
-    DATA lv_flagged TYPE abap_bool.
     lt_osd_pool = zcl_osd_textpool=>read( iv_program = lv_program iv_langu = lv_lang ).
     LOOP AT lt_osd_pool INTO ls_osd_text.
       CLEAR ls_textpool.
@@ -95,21 +93,13 @@ CLASS zcl_vsp_report_service IMPLEMENTATION.
       ls_textpool-key = ls_osd_text-key.
       ls_textpool-entry = ls_osd_text-entry.
 *     READ TEXTPOOL returns a selection text behind 8 characters of
-*     flags, and the strip below takes them off. abapGit writes most
-*     selection texts without them (its SPLIT), and those get 8 blanks
-*     back; one that references the dictionary keeps them in the XML
-*     ("D       ." -- flag, 7 blanks, the placeholder), and is left as a
-*     system's pool has it
+*     flags, and the strip below takes them off. abapGit writes the text
+*     without them (ENTRY = entry+8, the flags in SPLIT, which the
+*     registry does not keep), so they go back as 8 blanks. A dictionary
+*     reference comes back as its placeholder "." -- what upstream's strip
+*     gives on a system too: the field label is not resolved
       IF ls_osd_text-id = 'S'.
-        lv_flagged = abap_false.
-        IF strlen( ls_osd_text-entry ) > 8.
-          IF ls_osd_text-entry+1(7) CO ` `.
-            lv_flagged = abap_true.
-          ENDIF.
-        ENDIF.
-        IF lv_flagged = abap_false.
-          ls_textpool-entry = |        { ls_osd_text-entry }|.
-        ENDIF.
+        ls_textpool-entry = |        { ls_osd_text-entry }|.
       ENDIF.
       ls_textpool-length = strlen( ls_osd_text-entry ).
       APPEND ls_textpool TO lt_textpool.

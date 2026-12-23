@@ -15,6 +15,7 @@
 !docker/image/**
 !packs/**
 packs/*/upstream/**
+packs/*/upstream-*/**
 packs/*/games/**
 packs/*/.osd-fetched.json
 # the tenant's content (docs/db-backends.md, "Sources out of the tenant"),
