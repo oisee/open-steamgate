@@ -144,6 +144,24 @@ export function installAmc(abap, root = process.cwd()) {
       extension: value(input.i_channel_extension_id) ?? "", session: currentStepToken() ?? defaultSession, program: program()});
     return new abap.types.ABAPObject({qualifiedName: "IF_AMC_MESSAGE_CONSUMER"}).set(object);
   });
+  // An APC binding to an AMC channel nobody declared is refused when the
+  // binding is made, as a system refuses it: CX_APC_ERROR out of
+  // bind_amc_message_consumer, which a handler can catch and go on without
+  // push (vsp's ZADT_VSP does exactly that for its optional channels).
+  // Remembered unchecked, the binding only failed after on_start, in the
+  // host's subscribe, and that took the whole upgrade down with a 503.
+  // Patched on the prototype before any instance exists: the transpiler
+  // copies an interface alias onto each instance when it is constructed.
+  const Binding = abap.Classes.ZCL_APC_BINDING_MANAGER;
+  const bind = Binding?.prototype?.if_apc_ws_binding_manager$bind_amc_message_consumer;
+  if (typeof bind === "function") {
+    Binding.prototype.if_apc_ws_binding_manager$bind_amc_message_consumer = async function (input) {
+      if (!broker.channels.has(keyOf(value(input.i_application_id), value(input.i_channel_id)))) {
+        throw await new abap.Classes.CX_APC_ERROR().constructor_();
+      }
+      return bind.call(this, input);
+    };
+  }
   Manager.get_consumer_session_id = async () =>
     new abap.types.String().set(sessionId(currentStepToken() ?? defaultSession));
   for (const type of ["text", "binary", "pcp"]) {

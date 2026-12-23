@@ -64,7 +64,7 @@ same as the oracle's is not compared yet.
 | osd-only | 1 (`DebuggerListen`: the oracle's RFC transport was not set up) |
 | no-fixture | 26 |
 
-The 19 gaps are 404s, by ADT area:
+The 19 gaps of that run were 404s, by ADT area (each later section says which have closed):
 
 | area | vsp tools |
 |---|---|
@@ -77,8 +77,9 @@ The 19 gaps are 404s, by ADT area:
 | UI5 repository | `UI5ListApps` |
 | vsp's WebSocket bridge (ZADT_VSP) | `GetTextElements`, `GetVariants`, `GitTypes` |
 
-The last row is vsp's own server part on the system (`ZADT_VSP`). It is a
-gap here only because the oracle has it installed.
+The last row is vsp's own server part on the system (`ZADT_VSP`), not an
+ADT route. The three tools have passed since 2026-12-23, when it began to
+run here as `packs/vsp` (see "VSP bridge" below).
 
 ## Measured, 2026-12-17
 
@@ -234,6 +235,60 @@ vsp `GetSQLTraceState`, `ListSQLTraces` and `ListTraces` now pass (`ZCL_OSD_ADT_
 - `GET st05/trace/directory` is a link, as on A4H, where 7.58 lists no traces there. It points at this system's ST05 page, `/sap/bc/osd/st05/`, and the link is relative because a route does not see the scheme the client used. `user` and `$top` change nothing, as on A4H. A PUT or POST that would switch the trace is not served (404 from the host), since vsp only reads.
 - `GET runtime/traces/abaptraces` and `.../requests` are A4H's empty feeds, with this system's SID and the current UTC time. The list is always empty because this system records no ABAP runtime trace. `GetTrace` therefore has nothing to read.
 - `GET .../abaptraces/parameters` is a 405, as on A4H. The collections are not in discovery yet.
+
+## VSP bridge
+
+vsp's `GetTextElements`, `GetVariants` and `GitTypes` do not go through ADT.
+vsp opens a WebSocket to its own server part on the system, the APC
+application `ZADT_VSP`, at
+`ws(s)://<host>/sap/bc/apc/sap/zadt_vsp?sap-client=NNN`, waits up to 5 s
+for a `welcome` frame, and then sends JSON text frames
+`{id, domain, action, params, timeout}`. The answers are
+`{id, success, data | error: {code, message}}`.
+
+This system runs that server part as vsp ships it, in `packs/vsp`. The
+pack does not reimplement it. The manifest fetches `src/` of
+[oisee/vibing-steampunk](https://github.com/oisee/vibing-steampunk) at
+commit `ef90a076` (MIT) into `packs/vsp/upstream/`. Run
+`node tools/osd-fetch.mjs vsp` (CI fetches every pack). A second source fetches only vsp's `LICENSE` into `packs/vsp/upstream-root/`, for the licence notices. The SAPC object
+mounts the handler at the same path as on a system (`tools/osd-icf.mjs`,
+`tools/osd-apc.mjs`), with `cl_apc_wsp_ext_stateful_base` from
+open-abap-apc. The upgrade checks no credentials. vsp's basic
+authentication or session cookie is accepted and ignored, as on every
+route of this system.
+
+Taken as is: the handler `ZCL_VSP_APC_HANDLER` (welcome, framing, routing,
+`system.ping`), `ZCL_VSP_UTILS` and `ZIF_VSP_SERVICE`. The overlay in
+`packs/vsp/src` is the diff. Every change keeps vsp's wire format.
+
+| object | why |
+|---|---|
+| `ZCL_VSP_REPORT_SERVICE` | It keeps upstream's `getTextElements` and `getVariants` with two changes. The text pool is read through `ZCL_OSD_TEXTPOOL`, because `READ TEXTPOOL` is a transpiler todo that throws a JavaScript error no `CATCH` takes, and that would close the socket. A selection text gets back the 8 flag characters that abapGit drops, so upstream's strip still works. A selection text that references the dictionary comes back as its placeholder `.`: vsp does not resolve the field label, and neither does a system's `READ TEXTPOOL` (not measured on A4H). `runReport`, `getJobStatus` and `getSpoolOutput` need XBP jobs, the spool and `INDX`, and `setTextElements` needs `INSERT TEXTPOOL`. These four answer `NOT_AVAILABLE`. |
+| `ZCL_VSP_GIT_SERVICE` | Upstream asks `ZCL_ABAPGIT_OBJECTS=>SUPPORTED_LIST`, which needs all of abapGit. `getTypes` answers `ZCL_OSD_ADT_TYPES=>all( )`, the fixed list ADT's object types come from (17 types). `INCL` is left out, because abapGit serializes an include as a `PROG` and has no type of its own for it. The list is sorted and answered as `{count, types}`. The other git actions answer `NOT_AVAILABLE`. |
+| `ZCL_VSP_RFC_SERVICE`, `_DEBUG_`, `_AMDP_` | The handler creates these statically, so stubs keep their domains, and every action answers `NOT_AVAILABLE`. |
+| `VARID` (table), `CL_ABAP_DOCU`, `CX_ABAP_DOCU_CONVERSION`, `ABAPDOCU_HTML_TAB` | These are stand-ins. `VARID` has the four columns `getVariants` reads. The keyword documentation is not here, so `system.get_abap_help` answers `found: false`. |
+| `ZOSD_VSP_TEXTS` + `data/varid.tabu.json` | A report with a text pool and two variants, for the test. |
+
+Excluded from the fetch: the transport service (optional upstream, so the
+handler answers `UNKNOWN_DOMAIN`), the AMDP test class, `ZCL_VSP_TADIR_MOVE`,
+and the job and test programs.
+
+One runtime change was needed. On a system, `bind_amc_message_consumer` to an
+AMC application that does not exist raises `CX_APC_ERROR`. The handler
+catches that for `ZVSP_TRANSPORT` and `ZVSP_GIT` and announces
+`push: false`. open-abap-apc remembered the binding unchecked, and the
+host's subscribe then failed after `on_start`, so the upgrade answered 503.
+`tools/osd-amc.mjs` now refuses the binding when it is made.
+
+Test: `test/vsp-bridge.mjs` opens the socket the way vsp does and checks the
+welcome, the three actions in vsp's Go shapes, and an action or domain that
+is not served. Measured 2026-12-23 on i10 (osg-builder): vsp v2.62.1, run by the
+harness against a build with the pack, answers all three tools over the
+socket. The run, with the oracle, counted 56 pass, 14 gap and 26
+no-fixture. The expected file counts differently, because it records
+verdicts carried over from the earlier runs: it now has the three as `pass`,
+55 pass and 1 gap against 52 and 4 on `main` (26 no-fixture, 13 unmeasured
+and 1 osd-only on both).
 
 ## Next
 

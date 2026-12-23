@@ -169,6 +169,10 @@ export async function serveChannel(options) {
     return undefined;
   }
 
+  // before the handler exists: the broker refuses a binding to a channel
+  // nobody declared when it is made (tools/osd-amc.mjs), and that check is
+  // installed on the binding manager's prototype. Idempotent.
+  installAmc(abap, options.root);
   let host;
   try {
     if (options.host === undefined) {
