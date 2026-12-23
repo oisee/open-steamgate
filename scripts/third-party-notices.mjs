@@ -113,6 +113,21 @@ export function inventoryThirdParties(seedRoot, sourceRoot) {
       note: "Source release by Microsoft, 2025; no trademark rights are granted; rebuilt from the MIT-licensed ZIL source, not the historical binary",
     });
   }
+  // oisee/vibing-steampunk (packs/vsp), MIT: vsp's ZADT_VSP server part,
+  // fetched, plus the overlay in packs/vsp/src that copies parts of it. Its
+  // LICENSE differs from this repository's in the year only (2025-2026),
+  // measured at the pinned commit, so the text is that one with the year.
+  const vspSources = JSON.parse(readFileSync(new URL("../packs/vsp/osd-pack.json", import.meta.url), "utf8")).sources;
+  const coveredVsp = vspSources.map(({folder}) => `packs/vsp/${folder}`)
+    .filter((folder) => existsSync(join(seedRoot, folder)));
+  if (coveredVsp.length > 0) {
+    entries.push({
+      name: "oisee/vibing-steampunk ZADT_VSP", path: coveredVsp[0], id: "MIT", declared: "",
+      licenseText: readFileSync(join(sourceRoot, "LICENSE"), "utf8").trim().replace("Copyright (c) 2026 ", "Copyright (c) 2025-2026 "),
+      licenseFile: "", issues: [],
+      note: `Covers fetched folders: ${coveredVsp.join(", ")}, and the overlay classes in packs/vsp/src that copy parts of them. LICENSE from https://github.com/oisee/vibing-steampunk at ${vspSources[0].ref}; the repository root is outside the fetched source folder`,
+    });
+  }
   // SAP-samples/abap-platform-refscen-flight (packs/rap-flight), Apache-2.0
   // like zork's fetch but with one difference that matters here: the pack
   // also carries COPIES of upstream files in its src/ overlay, each with a

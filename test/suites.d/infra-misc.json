@@ -72,6 +72,7 @@
     "test/rap-bdef-parse.mjs",
     "test/rap-derived-types.mjs",
     "test/rap-runtime-gen.mjs",
-    "test/cloud-check.mjs"
+    "test/cloud-check.mjs",
+    "test/vsp-bridge.mjs"
   ]
 }

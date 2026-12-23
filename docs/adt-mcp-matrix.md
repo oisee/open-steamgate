@@ -235,6 +235,56 @@ vsp `GetSQLTraceState`, `ListSQLTraces` and `ListTraces` now pass (`ZCL_OSD_ADT_
 - `GET runtime/traces/abaptraces` and `.../requests` are A4H's empty feeds, with this system's SID and the current UTC time. The list is always empty because this system records no ABAP runtime trace. `GetTrace` therefore has nothing to read.
 - `GET .../abaptraces/parameters` is a 405, as on A4H. The collections are not in discovery yet.
 
+## VSP bridge
+
+vsp's `GetTextElements`, `GetVariants` and `GitTypes` do not go through ADT.
+vsp opens a WebSocket to its own server part on the system, the APC
+application `ZADT_VSP`, at
+`ws(s)://<host>/sap/bc/apc/sap/zadt_vsp?sap-client=NNN`, waits up to 5 s
+for a `welcome` frame, and then sends JSON text frames
+`{id, domain, action, params, timeout}`. The answers are
+`{id, success, data | error: {code, message}}`.
+
+This system runs that server part as vsp ships it, in `packs/vsp`. The
+pack does not reimplement it. The manifest fetches `src/` of
+[oisee/vibing-steampunk](https://github.com/oisee/vibing-steampunk) at
+commit `ef90a076` (MIT) into `packs/vsp/upstream/`. Run
+`node tools/osd-fetch.mjs vsp` (CI fetches every pack). The SAPC object
+mounts the handler at the same path as on a system (`tools/osd-icf.mjs`,
+`tools/osd-apc.mjs`), with `cl_apc_wsp_ext_stateful_base` from
+open-abap-apc. The upgrade checks no credentials. vsp's basic
+authentication or session cookie is accepted and ignored, as on every
+route of this system.
+
+Taken as is: the handler `ZCL_VSP_APC_HANDLER` (welcome, framing, routing,
+`system.ping`), `ZCL_VSP_UTILS` and `ZIF_VSP_SERVICE`. The overlay in
+`packs/vsp/src` is the diff. Every change keeps vsp's wire format.
+
+| object | why |
+|---|---|
+| `ZCL_VSP_REPORT_SERVICE` | It keeps upstream's `getTextElements` and `getVariants` with two changes. The text pool is read through `ZCL_OSD_TEXTPOOL`, because `READ TEXTPOOL` is a transpiler todo that throws a JavaScript error no `CATCH` takes, and that would close the socket. A selection text gets back the 8 flag characters that abapGit drops, so upstream's strip still works. `runReport`, `getJobStatus` and `getSpoolOutput` need XBP jobs, the spool and `INDX`, and `setTextElements` needs `INSERT TEXTPOOL`. These four answer `NOT_AVAILABLE`. |
+| `ZCL_VSP_GIT_SERVICE` | Upstream asks `ZCL_ABAPGIT_OBJECTS=>SUPPORTED_LIST`, which needs all of abapGit. `getTypes` answers the types this system's store holds in abapGit format (`ZCL_OSD_ADT_TYPES`, without `INCL`), sorted, as `{count, types}`. The other git actions answer `NOT_AVAILABLE`. |
+| `ZCL_VSP_RFC_SERVICE`, `_DEBUG_`, `_AMDP_` | The handler creates these statically, so stubs keep their domains, and every action answers `NOT_AVAILABLE`. |
+| `VARID` (table), `CL_ABAP_DOCU`, `CX_ABAP_DOCU_CONVERSION`, `ABAPDOCU_HTML_TAB` | These are stand-ins. `VARID` has the four columns `getVariants` reads. The keyword documentation is not here, so `system.get_abap_help` answers `found: false`. |
+| `ZOSD_VSP_TEXTS` + `data/varid.tabu.json` | A report with a text pool and two variants, for the test. |
+
+Excluded from the fetch: the transport service (optional upstream, so the
+handler answers `UNKNOWN_DOMAIN`), the AMDP test class, `ZCL_VSP_TADIR_MOVE`,
+and the job and test programs.
+
+One runtime change was needed. On a system, `bind_amc_message_consumer` to an
+AMC application that does not exist raises `CX_APC_ERROR`. The handler
+catches that for `ZVSP_TRANSPORT` and `ZVSP_GIT` and announces
+`push: false`. open-abap-apc remembered the binding unchecked, and the
+host's subscribe then failed after `on_start`, so the upgrade answered 503.
+`tools/osd-amc.mjs` now refuses the binding when it is made.
+
+Test: `test/vsp-bridge.mjs` opens the socket the way vsp does and checks the
+welcome, the three actions in vsp's Go shapes, and an action or domain that
+is not served. The matrix verdicts of the three tools stay `gap` until a
+harness run against a build with the pack measures them
+(`--update-expected`).
+
 ## Next
 
 - Values for the 26 no-fixture tools: a table, a CDS view, a function group,

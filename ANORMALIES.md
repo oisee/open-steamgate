@@ -5054,3 +5054,19 @@ Not an anomaly, recorded for porting: on 7.58, `FIND ... REGEX` (POSIX) raises a
 - Upstream issue: abaplint/transpiler#2269 (the same `replace(/ /g, "")` in `redirection()`)
 - Regression-test location: `test/cds-metadata.mjs` (the redirected target read as the transpiler writes it); the whole of `gen/` byte-identical over packs/rap-flight
 - Upstream version containing a fix: 2.14.40
+
+### ANOMALY-2026-12-23-apc-bind-undeclared-amc -- an APC binding to an AMC application nobody declared is accepted, then fails the upgrade
+
+- Status: `workaround`
+- Discovery date: `2026-12-23`
+- Affected versions: open-abap-apc as pinned (`libs.lock.json`, `zcl_apc_binding_manager`: `bind_amc_message_consumer` appends the binding and checks nothing); `tools/osd-apc.mjs` subscribed the bindings after `on_start`, where the broker throws for an undeclared channel
+- Affected ABAP statement, runtime API or adapter: `IF_APC_WSP_BINDING_MANAGER~BIND_AMC_MESSAGE_CONSUMER`
+- Minimal ABAP reproducer: in `on_start`, `TRY. i_context->get_binding_manager( )->bind_amc_message_consumer( i_application_id = 'ZNOT_THERE' i_channel_id = '/x' ). CATCH cx_apc_error. ENDTRY.` and then send a message
+- Exact command used to run it: vsp's `ZADT_VSP` handler (packs/vsp) driven through `serveChannel` with `zcl_apc_host`, binding `ZVSP_TRANSPORT /buffer` and `ZVSP_GIT /import`, no SAMC for either
+- Expected SAP behaviour: the binding raises `CX_APC_ERROR`, the handler catches it and the connection goes on without push (vsp's handler is written for exactly this, and its welcome then says `push: false`)
+- Actual open-abap behaviour: the binding was accepted, and the host's subscribe threw `AMC channel ZVSP_TRANSPORT /buffer is not defined.`; the upgrade answered 503
+- Impact on open-steamgate: any handler binding an optional AMC channel could not connect at all
+- Smallest safe workaround: `tools/osd-amc.mjs` (`installAmc`) wraps the binding manager's method on its prototype (before any instance exists: the transpiler copies interface aliases onto the instance) and raises `CX_APC_ERROR` for an application/channel no SAMC declares; `serveChannel` installs it before it creates the handler
+- Upstream issue: one small PR to oisee/open-abap-apc: the check belongs in `zcl_apc_binding_manager`, given a way to ask the host which channels exist
+- Regression-test location: `test/vsp-bridge.mjs` (the welcome's `push: false`)
+- Upstream version containing a fix: unknown
