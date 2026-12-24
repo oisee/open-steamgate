@@ -6,7 +6,7 @@ import {existsSync, readFileSync} from "node:fs";
 import {basename, dirname, join, relative, resolve} from "node:path";
 import {generatorIdentity, hashOf, inputsOf, layout, liveHash, prepare, rootsWanted} from "./osd-build.mjs";
 import {assertToolchain} from "./osd-transpiler.mjs";
-import {checkRead, checkView} from "./osd-store-compile-view.mjs";
+import {checkRead, checkView, viewDigest} from "./osd-store-compile-view.mjs";
 import {outputFiles, readAll, isBinaryFilename} from "./osd-transpile.mjs";
 import {orderRegistry} from "./osd-warm-order.mjs";
 import {lowerDerived, readRapBindings} from "./rap/lower-derived.mjs";
@@ -15,6 +15,17 @@ import {TMP_FOLDER, TMP_AUTHORS} from "./osd-tmp.mjs";
 
 const key = o => `${o.getType()} ${o.getName()}`;
 export const UPDATE_LIMIT = 100;
+
+// The registry still holds this file: the bytes it read, read from the same
+// place, are the bytes there now. The generation hash leaves gen/ out, so a
+// generated file's digest comes from the view the store captured after the
+// generators ran; without a view it is read again.
+function kept(c, path, actual, digest) {
+  const before = c.files.get(path);
+  const now = digest ?? viewDigest(c.compileView, actual);
+  return before !== undefined && now !== undefined && now === before.sourceDigest &&
+    !c.held.has(path) && c.actual.get(path) === actual;
+}
 
 export async function updateRegistry(c, activating, {viewOf, closure, index, rule, importersOf, NotWarm}) {
   const started = Date.now(), root = c.root;
@@ -36,10 +47,12 @@ export async function updateRegistry(c, activating, {viewOf, closure, index, rul
   const rapBindings = readRapBindings(root, checkRead(c.compileView));
   const out = resolve(root, c.own.output_folder);
   for (const [path, before] of c.files) if (!view.actual.has(path)) removed.push({path, before});
+  let read = 0;
   for (const [path, actual] of view.actual) {
-    const before = c.files.get(path);
     const digest = view.digests.get(path);
-    if (before && digest !== undefined && digest === c.digests.get(path) && !c.held.has(path) && c.actual.get(path) === actual) continue;
+    if (kept(c, path, actual, digest)) continue;
+    read++;
+    const before = c.files.get(path);
     const [after] = await readAll([actual], out, (text, filename) => lowerDerived(lowerNarrowSubmit(text, filename, c.core), filename, rapBindings), checkRead(c.compileView));
     if (digest !== undefined && createHash("sha256").update(readFileSync(actual)).digest("hex") !== digest) refuse(`${relative(root, path)} changed while being read`);
     if (!before || before.contents !== after.contents || before.relative !== after.relative || c.held.has(path)) edits.push({path, before, after});
@@ -104,7 +117,7 @@ export async function updateRegistry(c, activating, {viewOf, closure, index, rul
   index();
   c.importers = importersOf(liveOut);
   c.wanted = rootsWanted(join(layout(root).byInput, hash), config);
-  const result = {hash, files: changed.size, objects: affected.length, ms: Date.now() - started};
-  c.log(`warm: updated ${result.files} files, ${result.objects} objects in ${result.ms} ms`);
+  const result = {hash, files: changed.size, objects: affected.length, read, ms: Date.now() - started};
+  c.log(`warm: updated ${result.files} files, ${result.objects} objects in ${result.ms} ms (read ${read} of ${view.actual.size})`);
   return result;
 }

@@ -7,6 +7,8 @@ import {WarmCompiler} from "../tools/osd-warm.mjs";
 import {UPDATE_LIMIT} from "../tools/osd-warm-update.mjs";
 import {modulesOf, outputFiles} from "../tools/osd-transpile.mjs";
 import {orderRegistry} from "../tools/osd-warm-order.mjs";
+import {captureView} from "../tools/osd-store-compile-view.mjs";
+import {sourceBuildStore} from "../tools/osd-source-build-view.mjs";
 
 const source = (name, body = "rv = 1.") => `CLASS ${name} DEFINITION PUBLIC CREATE PUBLIC.
  PUBLIC SECTION. CLASS-METHODS get RETURNING VALUE(rv) TYPE i. ENDCLASS.
@@ -188,6 +190,35 @@ describe("kept registry after a cold publication", function () {
     }
     await build({root, generators: false, force: true, replace: true});
     for (const [i, name] of ["init.mjs", "_init.mjs"].entries()) expect(readFileSync(join(root, "output", name), "utf8")).to.equal(scripts[i]);
+  });
+
+  it("reads again only the files whose bytes changed, generated sources included", async () => {
+    mkdirSync(join(root, "gen"));
+    writeFileSync(join(root, "gen", "zcl_gen.clas.abap"), source("zcl_gen"));
+    const path = join(root, "abap_transpile.json"), config = JSON.parse(readFileSync(path, "utf8"));
+    config.input_folder = ["src", "gen"];
+    writeFileSync(path, JSON.stringify(config));
+    await cold();
+    compiler.drop();
+    await compiler.prime();
+    writeFileSync(file("zcl_a"), source("zcl_a", "rv = 2."));
+    await cold();
+    // what the store hands the compiler after a cold build (osd-store-build.mjs)
+    compiler.compileView = await captureView(await sourceBuildStore(root));
+    const result = await compiler.update();
+    expect(result.read).to.equal(1);
+    expect(result.files).to.equal(1);
+    writeFileSync(join(root, "gen", "zcl_gen.clas.abap"), source("zcl_gen", "rv = 2."));
+    writeFileSync(file("zcl_a"), source("zcl_a", "rv = 3."));
+    await cold();
+    compiler.compileView = await captureView(await sourceBuildStore(root));
+    const changed = await compiler.update();
+    expect(changed.read).to.equal(2);
+    expect(changed.files).to.equal(2);
+    writeFileSync(file("zcl_a"), source("zcl_a", "rv = 4."));
+    compiler.compileView = undefined;
+    const warm = await compiler.build();
+    expect((await compiler.verify(warm.hash)).verdict).to.equal("same");
   });
 
   it("refuses a delta above the bounded threshold", async () => {
