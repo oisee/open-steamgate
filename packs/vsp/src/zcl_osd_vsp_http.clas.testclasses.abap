@@ -5,6 +5,8 @@ CLASS ltcl_answer DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FINA
     METHODS text_elements FOR TESTING RAISING cx_static_check.
     METHODS missing_param FOR TESTING RAISING cx_static_check.
     METHODS quote_is_refused FOR TESTING RAISING cx_static_check.
+    METHODS line_break_is_refused FOR TESTING RAISING cx_static_check.
+    METHODS namespace_is_served FOR TESTING RAISING cx_static_check.
     METHODS only_get FOR TESTING RAISING cx_static_check.
     METHODS unlisted_action FOR TESTING RAISING cx_static_check.
 
@@ -63,6 +65,24 @@ CLASS ltcl_answer IMPLEMENTATION.
                      iv_value = 'ZOSD_VSP_TEXTS"X' ).
     cl_abap_unit_assert=>assert_equals( act = ls_answer-status exp = 400 ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_answer-body exp = '*BAD_PARAM*' ).
+  ENDMETHOD.
+
+  METHOD line_break_is_refused.
+    DATA ls_answer TYPE zcl_osd_vsp_http=>ty_answer.
+    ls_answer = ask( iv_path  = '/report/getTextElements'
+                     iv_name  = 'program'
+                     iv_value = |ZA\nB| ).
+    cl_abap_unit_assert=>assert_equals( act = ls_answer-status exp = 400 ).
+    cl_abap_unit_assert=>assert_char_cp( act = ls_answer-body exp = '*BAD_PARAM*' ).
+  ENDMETHOD.
+
+  METHOD namespace_is_served.
+    DATA ls_answer TYPE zcl_osd_vsp_http=>ty_answer.
+    ls_answer = ask( iv_path  = '/report/getVariants'
+                     iv_name  = 'report'
+                     iv_value = '/abc/report' ).
+    cl_abap_unit_assert=>assert_equals( act = ls_answer-status exp = 200 ).
+    cl_abap_unit_assert=>assert_char_cp( act = ls_answer-body exp = '*"/ABC/REPORT"*' ).
   ENDMETHOD.
 
   METHOD only_get.

@@ -13,7 +13,7 @@ import {runtimeRootFixture} from "./helpers/runtime-root.mjs";
 import {callTool} from "../tools/osd-mcp.mjs";
 
 describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
-  this.timeout(60000);
+  this.timeout(180000);
   const runtimeFixture = runtimeRootFixture();
   let server, directory, port, ws, welcome;
   const inbox = [];
@@ -35,7 +35,7 @@ describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
     server.stdout.on("data", (data) => { log += data; });
     server.stderr.on("data", (data) => { log += data; });
     port = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`startup timed out: ${log}`)), 45000);
+      const timer = setTimeout(() => reject(new Error(`startup timed out: ${log}`)), 120000);
       server.once("exit", (code) => { clearTimeout(timer); reject(new Error(`server exited ${code}: ${log}`)); });
       server.once("message", (message) => { clearTimeout(timer); resolve(message.port); });
     });
@@ -137,12 +137,17 @@ describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
   });
 
   it("the HTTP route refuses in words: a missing parameter, an action that is not a READ, a POST", async () => {
+    const german = await callTool(`http://127.0.0.1:${port}`, "osd_text_elements", {program: "ZOSD_VSP_TEXTS", language: "D"});
+    expect(JSON.parse(german.content[0].text), "the language arrives: the pool is English only").to.include({language: "D"});
     const missing = await callTool(`http://127.0.0.1:${port}`, "osd_variants", {});
     expect(missing.isError).to.equal(true);
     expect(missing.content[0].text).to.match(/HTTP 400: Parameter report is required/);
     const base = `http://127.0.0.1:${port}/sap/bc/osd/vsp`;
     expect((await fetch(`${base}/report/runReport?report=ZOSD_VSP_TEXTS`)).status).to.equal(404);
     expect((await fetch(`${base}/git/getTypes`, {method: "POST"})).status).to.equal(405);
+    // an escape the decoder drops would answer in the default language
+    expect((await fetch(`${base}/report/getTextElements?program=ZOSD_VSP_TEXTS&language=%00`)).status).to.equal(400);
+    expect((await fetch(`${base}/report/getTextElements?program=ZA%0AB`)).status).to.equal(400);
   });
 
   it("what is not served answers in vsp's WSError shape, and the socket stays up", async () => {

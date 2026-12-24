@@ -62,20 +62,20 @@ export const TOOLS = {
   osd_text_elements: {
     description: "The text elements of a report: its selection texts (by parameter name) and text symbols (by number). A selection text that takes its label from the dictionary reads \".\".",
     inputSchema: {type: "object", required: ["program"], properties: {
-      program: {type: "string", description: "the program name, e.g. ZMY_REPORT"},
-      language: {type: "string", description: "one-letter SAP language, e.g. E (default: the system's)"},
+      program: {type: "string", maxLength: 40, description: "the program name, e.g. ZMY_REPORT"},
+      language: {type: "string", maxLength: 1, description: "one-letter SAP language key, E or D and not EN or DE (default: the system's)"},
     }},
     annotations: {readOnlyHint: true},
     request: (args) => ({path: vsp("report/getTextElements", {program: args.program, language: args.language})}),
   },
   osd_variants: {
     description: "The variants of a report: their names and whether each is protected.",
-    inputSchema: {type: "object", required: ["report"], properties: {report: {type: "string", description: "the report name, e.g. ZMY_REPORT"}}},
+    inputSchema: {type: "object", required: ["report"], properties: {report: {type: "string", maxLength: 40, description: "the report name, e.g. ZMY_REPORT"}}},
     annotations: {readOnlyHint: true},
     request: (args) => ({path: vsp("report/getVariants", {report: args.report})}),
   },
   osd_object_types: {
-    description: "The object types (CLAS, INTF, PROG, ...) this system's ADT and abapGit side knows, sorted.",
+    description: "The object types (CLAS, INTF, PROG, ...) this system's ADT side works with, sorted. An include counts as a PROG.",
     inputSchema: {type: "object", properties: {}},
     annotations: {readOnlyHint: true},
     request: () => ({path: vsp("git/getTypes")}),

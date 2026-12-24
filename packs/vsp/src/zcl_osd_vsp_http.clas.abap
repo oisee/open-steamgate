@@ -23,9 +23,16 @@ CLASS zcl_osd_vsp_http DEFINITION PUBLIC FINAL CREATE PUBLIC.
       IMPORTING iv_method        TYPE string
                 iv_path          TYPE string
                 it_fields        TYPE tihttpnvp
+*               the raw query string: what the decoder cannot turn into
+*               text is a 400, as on the OData fronts
+                iv_query         TYPE string OPTIONAL
       RETURNING VALUE(rs_answer) TYPE ty_answer.
 
   PRIVATE SECTION.
+*   what a name or a language is written with
+    CONSTANTS c_allowed TYPE string VALUE
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz 0123456789_/-$#%&=<>!.~'.
+
     CLASS-METHODS service
       IMPORTING iv_domain         TYPE string
                 iv_action         TYPE string
@@ -50,7 +57,8 @@ CLASS zcl_osd_vsp_http IMPLEMENTATION.
     ls_answer = answer(
       iv_method = server->request->get_method( )
       iv_path   = server->request->get_header_field( '~path_info' )
-      it_fields = lt_fields ).
+      it_fields = lt_fields
+      iv_query  = server->request->get_header_field( '~query_string' ) ).
 
     server->response->set_header_field( name  = 'content-type'
                                         value = 'application/json; charset=utf-8' ).
@@ -68,6 +76,7 @@ CLASS zcl_osd_vsp_http IMPLEMENTATION.
     DATA lv_name TYPE string.
     DATA lv_value TYPE string.
     DATA lx_error TYPE REF TO cx_root.
+    DATA lx_query TYPE REF TO zcx_stg_error.
     FIELD-SYMBOLS <ls_field> LIKE LINE OF it_fields.
 
     lv_path = iv_path.
@@ -91,17 +100,27 @@ CLASS zcl_osd_vsp_http IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    TRY.
+        zcl_stg_url=>refuse_undecodable( iv_query ).
+      CATCH zcx_stg_error INTO lx_query.
+        rs_answer = refuse( iv_status  = 400
+                            iv_reason  = 'Bad Request'
+                            iv_code    = 'BAD_QUERY'
+                            iv_message = lx_query->message ).
+        RETURN.
+    ENDTRY.
+
     LOOP AT it_fields ASSIGNING <ls_field>.
       lv_name = <ls_field>-name.
       lv_value = <ls_field>-value.
 *     vsp's EXTRACT_PARAM reads a value up to the next quote and does not
-*     undo an escape, so such a value would arrive cut and answer for
-*     another object
-      IF lv_name CA '"\' OR lv_value CA '"\'.
+*     undo an escape, so a quote, a backslash or a line break would arrive
+*     cut or changed and answer for another object
+      IF lv_name CN c_allowed OR lv_value CN c_allowed.
         rs_answer = refuse( iv_status  = 400
                             iv_reason  = 'Bad Request'
                             iv_code    = 'BAD_PARAM'
-                            iv_message = 'A parameter may not contain a quote or a backslash' ).
+                            iv_message = 'A parameter contains a character no name has' ).
         RETURN.
       ENDIF.
       APPEND zcl_vsp_utils=>json_str( iv_key   = lv_name
