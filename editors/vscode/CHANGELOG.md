@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Text elements, variants and object types without vsp:** `osd mcp` has three more read-only tools, `osd_text_elements`, `osd_variants` and `osd_object_types`. They call the same ABAP services as vsp's WebSocket, over plain HTTP.
 - **vsp's WebSocket tools:** vsp's own server part `ZADT_VSP` runs from `packs/vsp`, fetched from vsp's repository at a pinned commit, so vsp's `GetTextElements`, `GetVariants` and `GitTypes` get an answer from `/sap/bc/apc/sap/zadt_vsp`. They return the text pools and variants of the tree and the object types of ADT's type list (without INCL). Report jobs, the spool, RFC, the debugger, AMDP and abapGit import and export are not served there and answer `NOT_AVAILABLE`. An APC binding to an AMC channel nobody declared is now refused when it is made, as on a system, instead of failing the upgrade.
 - **Traces over ADT:** `st05/trace/state`, `st05/trace/directory` and `runtime/traces/abaptraces` answer (vsp `GetSQLTraceState`, `ListSQLTraces`, `ListTraces`). The state shows whether the SQL trace ring is on. The directory links to the ST05 page. The ABAP trace list is empty.
 - **API release state over ADT:** `apireleases/<object>` answers (vsp `GetAPIReleaseState`). An object of the tree has the C1 and C4 contracts, not released. Any other object has none.

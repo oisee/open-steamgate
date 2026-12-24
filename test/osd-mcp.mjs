@@ -17,8 +17,20 @@ describe("osd mcp: the system's own state over MCP", () => {
     expect((await handle({jsonrpc: "2.0", id: 4, method: "resources/list"}, "u")).error.code).to.equal(-32601);
   });
 
-  it("repeats no ADT tool: every tool is one /osd door", () => {
-    for (const [name, tool] of Object.entries(TOOLS)) expect(tool.request({sql: "x", name: "x"}).path, name).to.match(/^\/osd\//);
+  it("repeats no ADT tool: every tool is one /osd door, or a READ action of packs/vsp", () => {
+    for (const [name, tool] of Object.entries(TOOLS)) expect(tool.request({sql: "x", name: "x"}).path, name).to.match(/^(\/osd|\/sap\/bc\/osd\/vsp)\//);
+  });
+
+  it("asks packs/vsp with a GET, encodes the names and leaves out what nobody gave", async () => {
+    const seen = [];
+    await callTool("http://h", "osd_text_elements", {program: "/ABC/R&D", language: "D"}, answering(200, {}, seen));
+    await callTool("http://h", "osd_text_elements", {program: "ZX"}, answering(200, {}, seen));
+    await callTool("http://h", "osd_variants", {}, answering(200, {}, seen));
+    await callTool("http://h", "osd_object_types", {}, answering(200, {}, seen));
+    expect(seen.map((s) => s.method)).to.deep.equal(["GET", "GET", "GET", "GET"]);
+    expect(seen.map((s) => s.url.slice("http://h/sap/bc/osd/vsp/".length))).to.deep.equal([
+      "report/getTextElements?program=%2FABC%2FR%26D&language=D",
+      "report/getTextElements?program=ZX", "report/getVariants", "git/getTypes"]);
   });
 
   it("sends a SELECT with a row cap", async () => {

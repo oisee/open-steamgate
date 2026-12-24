@@ -5068,6 +5068,6 @@ Not an anomaly, recorded for porting: on 7.58, `FIND ... REGEX` (POSIX) raises a
 - Impact on open-steamgate: any handler binding an optional AMC channel could not connect at all
 - Smallest safe workaround: `tools/osd-amc.mjs` (`installAmc`) wraps the binding manager's method on its prototype (before any instance exists: the transpiler copies interface aliases onto the instance) and raises `CX_APC_ERROR` for an application/channel no SAMC declares; `serveChannel` installs it before it creates the handler
 - Not covered: the browser preview (`web/preview-backend.mjs`) has no AMC broker and never calls `installAmc`, so there every binding is still accepted unchecked and nothing is ever delivered on it: ZADT_VSP's welcome says `push: true` and no push comes. Refusing every binding there would make a handler that does not catch `CX_APC_ERROR` dump, so it is left, documented here
-- Upstream issue: one small PR to oisee/open-abap-apc: the check belongs in `zcl_apc_binding_manager`, given a way to ask the host which channels exist
+- Upstream issue: none. `zcl_apc_binding_manager` remembers a binding unchecked and says so ("Nothing subscribes here yet; the call is remembered so a handler that binds still runs"). Only the host knows which channels its SAMC objects declare, so the check stays in the host. Moving it would need a hook there and the same code here
 - Regression-test location: `test/vsp-bridge.mjs` (the welcome's `push: false`)
-- Upstream version containing a fix: unknown
+- Upstream version containing a fix: not applicable, the check stays in the host

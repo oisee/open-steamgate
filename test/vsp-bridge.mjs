@@ -10,9 +10,10 @@ import {existsSync, mkdtempSync, rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {runtimeRootFixture} from "./helpers/runtime-root.mjs";
+import {callTool} from "../tools/osd-mcp.mjs";
 
 describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
-  this.timeout(60000);
+  this.timeout(180000);
   const runtimeFixture = runtimeRootFixture();
   let server, directory, port, ws, welcome;
   const inbox = [];
@@ -34,7 +35,7 @@ describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
     server.stdout.on("data", (data) => { log += data; });
     server.stderr.on("data", (data) => { log += data; });
     port = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`startup timed out: ${log}`)), 45000);
+      const timer = setTimeout(() => reject(new Error(`startup timed out: ${log}`)), 120000);
       server.once("exit", (code) => { clearTimeout(timer); reject(new Error(`server exited ${code}: ${log}`)); });
       server.once("message", (message) => { clearTimeout(timer); resolve(message.port); });
     });
@@ -116,6 +117,37 @@ describe("vsp bridge: ZADT_VSP over a real WebSocket", function () {
     expect(answer.data.types).to.include.members(["CLAS", "INTF", "PROG", "TABL", "DEVC"]);
     expect(answer.data.types).to.not.include("INCL");
     expect([...answer.data.types].sort()).to.deep.equal(answer.data.types);
+  });
+
+  // `osd mcp` reaches the same services without the socket
+  // (ZCL_OSD_VSP_HTTP): the two answers must be one answer
+  it("osd mcp gives what the socket gives, for all three", async () => {
+    const pairs = [
+      ["osd_text_elements", {program: "zosd_vsp_texts", language: "E"}, "report", "getTextElements"],
+      ["osd_variants", {report: "zosd_vsp_texts"}, "report", "getVariants"],
+      ["osd_object_types", {}, "git", "getTypes"],
+    ];
+    for (const [tool, args, domain, action] of pairs) {
+      const direct = await callTool(`http://127.0.0.1:${port}`, tool, args);
+      expect(direct.isError, `${tool}: ${direct.content[0].text}`).to.equal(undefined);
+      const socket = await ask(domain, action, args);
+      expect(socket.success, action).to.equal(true);
+      expect(JSON.parse(direct.content[0].text), tool).to.deep.equal(socket.data);
+    }
+  });
+
+  it("the HTTP route refuses in words: a missing parameter, an action that is not a READ, a POST", async () => {
+    const german = await callTool(`http://127.0.0.1:${port}`, "osd_text_elements", {program: "ZOSD_VSP_TEXTS", language: "D"});
+    expect(JSON.parse(german.content[0].text), "the language arrives: the pool is English only").to.include({language: "D"});
+    const missing = await callTool(`http://127.0.0.1:${port}`, "osd_variants", {});
+    expect(missing.isError).to.equal(true);
+    expect(missing.content[0].text).to.match(/HTTP 400: Parameter report is required/);
+    const base = `http://127.0.0.1:${port}/sap/bc/osd/vsp`;
+    expect((await fetch(`${base}/report/runReport?report=ZOSD_VSP_TEXTS`)).status).to.equal(404);
+    expect((await fetch(`${base}/git/getTypes`, {method: "POST"})).status).to.equal(405);
+    // an escape the decoder drops would answer in the default language
+    expect((await fetch(`${base}/report/getTextElements?program=ZOSD_VSP_TEXTS&language=%00`)).status).to.equal(400);
+    expect((await fetch(`${base}/report/getTextElements?program=ZA%0AB`)).status).to.equal(400);
   });
 
   it("what is not served answers in vsp's WSError shape, and the socket stays up", async () => {

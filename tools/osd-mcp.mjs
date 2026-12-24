@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // `osd mcp`: an MCP server (stdio) for the parts of a running system that
 // ADT has no route for -- which generation is serving, the short dumps, the
-// requests nothing answered, a bounded SELECT, a classrun. Everything ABAP
+// requests nothing answered, a bounded SELECT, a classrun, and the texts,
+// variants and object types vsp reads over its own WebSocket. Everything ABAP
 // (read, write, activate, search) stays with an ADT MCP client such as vsp,
 // which the VS Code extension registers beside this one; this server does not
 // repeat a single ADT tool (docs/osd-mcp.md).
@@ -9,7 +10,7 @@
 //   osd mcp [--url http://127.0.0.1:3030]       (or OSD_URL, or STG_PORT)
 //
 // It is a thin front: each tool is one request to an /osd/* door of the
-// system, and the answer is passed on as JSON text. No SDK: MCP over stdio
+// system (or to /sap/bc/osd/vsp/, the ABAP of packs/vsp), and the answer is passed on as JSON text. No SDK: MCP over stdio
 // is newline-delimited JSON-RPC, and the four methods it needs fit here.
 import {createInterface} from "node:readline";
 
@@ -56,7 +57,37 @@ export const TOOLS = {
     annotations: {readOnlyHint: false, destructiveHint: false},
     request: (args) => ({path: "/osd/classrun", body: {name: String(args.name).toUpperCase()}}),
   },
+  // The three READ actions of vsp's own server part (packs/vsp), from the
+  // same ABAP services its WebSocket calls (docs/adt-mcp-matrix.md, VSP bridge)
+  osd_text_elements: {
+    description: "The text elements of a report: its selection texts (by parameter name) and text symbols (by number). A selection text that takes its label from the dictionary reads \".\".",
+    inputSchema: {type: "object", required: ["program"], properties: {
+      program: {type: "string", maxLength: 40, description: "the program name, e.g. ZMY_REPORT"},
+      language: {type: "string", maxLength: 1, description: "one-letter SAP language key, E or D and not EN or DE (default: the system's)"},
+    }},
+    annotations: {readOnlyHint: true},
+    request: (args) => ({path: vsp("report/getTextElements", {program: args.program, language: args.language})}),
+  },
+  osd_variants: {
+    description: "The variants of a report: their names and whether each is protected.",
+    inputSchema: {type: "object", required: ["report"], properties: {report: {type: "string", maxLength: 40, description: "the report name, e.g. ZMY_REPORT"}}},
+    annotations: {readOnlyHint: true},
+    request: (args) => ({path: vsp("report/getVariants", {report: args.report})}),
+  },
+  osd_object_types: {
+    description: "The object types (CLAS, INTF, PROG, ...) this system's ADT side works with, sorted. An include counts as a PROG.",
+    inputSchema: {type: "object", properties: {}},
+    annotations: {readOnlyHint: true},
+    request: () => ({path: vsp("git/getTypes")}),
+  },
 };
+
+/** A READ action of packs/vsp; a parameter nobody gave is left out, so the
+ *  service itself says which one is missing. */
+function vsp(action, params = {}) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+  return `/sap/bc/osd/vsp/${action}${query.size ? `?${query}` : ""}`;
+}
 
 export function baseUrl(argv = [], env = process.env) {
   const i = argv.indexOf("--url");
@@ -104,7 +135,7 @@ export async function handle(message, url, fetchImpl = fetch) {
     case "initialize":
       return reply({protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOL, capabilities: {tools: {}},
         serverInfo: {name: "osd", version: process.env.OSD_VERSION ?? "0"},
-        instructions: "The local OSD system's own state: status, short dumps, unanswered requests, a SELECT, a classrun. For ABAP sources (read, write, activate) use an ADT MCP server such as vsp."});
+        instructions: "The local OSD system's own state: status, short dumps, unanswered requests, a SELECT, a classrun; a report's texts and variants. For ABAP sources (read, write, activate) use an ADT MCP server such as vsp."});
     case "ping":
       return reply({});
     case "tools/list":
@@ -122,7 +153,7 @@ export async function handle(message, url, fetchImpl = fetch) {
 
 export async function main(argv = process.argv.slice(2)) {
   if (argv.includes("--help")) {
-    process.stdout.write("Usage: osd mcp [--url <system>]\nAn MCP server on stdio for the system's own state (status, dumps, not-served, SQL, classrun).\n");
+    process.stdout.write("Usage: osd mcp [--url <system>]\nAn MCP server on stdio for the system's own state (status, dumps, not-served, SQL, classrun, text elements, variants, object types).\n");
     return 0;
   }
   const url = baseUrl(argv);
