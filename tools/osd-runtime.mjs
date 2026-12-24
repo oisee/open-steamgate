@@ -653,6 +653,16 @@ export class ServingRuntime {
         }
       });
       if (process.env.OSD_ADT_ONE_RUNTIME === "1" || this.env.OSD_ADT_ONE_RUNTIME === "1") attachStoreIPC(child, this);
+      // The first child's state is sent without being asked for. The parent
+      // parses the whole tree right after it opens its ports, for seconds
+      // and synchronously, and a child that asks meanwhile gave up after its
+      // 5 s: every start waited them out. Only the first: a recycled child
+      // asks when the one before it has handed its rows over.
+      if (carryEnabled && epoch === 1) {
+        snapshot.then((state) => {
+          sendIPC(child, {type: "adt-state", state: state ?? this.adtCarry, replace: state !== undefined});
+        }, () => undefined);
+      }
       reapOnExit();
       CHILDREN.add(child);
 
