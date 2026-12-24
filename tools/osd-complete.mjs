@@ -515,7 +515,11 @@ export async function inStore(store, type, name, include = "main") {
   const {TYPES} = await import("./osd-store-types.mjs");
   // an include is a program to abaplint (as registryIssues knows)
   const object = (registry) => registry.getObject(TYPES[type]?.sameFileAs ?? type, String(entry.name ?? name).toUpperCase());
-  return {filename: "/" + file, withFile: (text, fn) => withSource(store, file, text, (registry) => fn(registry, object(registry)))};
+  // completion, hover and type hierarchy analyse this object only, so the
+  // rest of the tree keeps its analysis: refreshing every reader took 1 s
+  // for a class and 6 s for a program, on each request
+  return {filename: "/" + file, withFile: (text, fn) => withSource(store, file, text,
+    (registry) => fn(registry, object(registry)), {readers: false})};
 }
 
 // a registry of one file, for a source the store does not hold (and tests)

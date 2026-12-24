@@ -89,10 +89,38 @@ function readerClosure(index, names, limit = Infinity) {
   return affected;
 }
 
+// The programs and function groups that reach a changed include. They hold
+// its statements in their own analysis, so they never keep it.
+function includersOf(index, names) {
+  const reached = new Set(names);
+  const affected = new Set();
+  for (const name of reached) {
+    for (const reader of index.readers.get(name) ?? []) {
+      if (reader.getName().toUpperCase() === name) affected.add(reader);
+      else if (["PROG", "FUGR"].includes(reader.getType()) && includes(reader, name)) {
+        affected.add(reader);
+        reached.add(reader.getName().toUpperCase());
+      }
+    }
+  }
+  return affected;
+}
+function includes(object, name) {
+  return object.getABAPFiles?.().some(file => file.getStatements().some(statement => {
+    const words = statement.concatTokens().toUpperCase().replace(/\.$/, "").split(/\s+/);
+    return words[0] === "INCLUDE" && words[1] === name;
+  })) ?? false;
+}
+
 // Update/add/remove only the changed object's files and dirty its transitive
 // readers before parsing. Both sides of temporary overlays use this too, so
 // a cached caller cannot survive either the substitution or its restoration.
-export function updateRegistryFiles(registry, replacements) {
+//
+// readers: false refreshes the changed objects and the programs that include
+// them, and leaves every other reader's cached analysis alone. That is only
+// right for a swap that is undone and whose callback analyses nothing but
+// the swapped object (or an include's main program): an editor query.
+export function updateRegistryFiles(registry, replacements, {readers = true} = {}) {
   const index = referenceIndex(registry);
   const changed = new Set();
   for (const [filename, source] of replacements) {
@@ -111,7 +139,7 @@ export function updateRegistryFiles(registry, replacements) {
     }
     if (object) indexObject(index, object);
   }
-  const affected = readerClosure(index, changed);
+  const affected = readers ? readerClosure(index, changed) : includersOf(index, changed);
   if (changed.size) REVISIONS.set(registry, registryRevision(registry) + 1);
   for (const object of affected) object.setDirty();
   registry.parse();
@@ -275,15 +303,17 @@ export function registryIssues(registry, type, name, options = undefined) {
 // shared parse is borrowed rather than rebuilt, because rebuilding it is
 // seconds and a human is waiting; the file goes back in a finally, and
 // nothing between the two lines is asynchronous, so no other caller can
-// see the substitution. abaplint reparses only what the swap dirtied.
-export function withSource(store, file, source, fn) {
+// see the substitution. abaplint reparses only what the swap dirtied: every
+// transitive reader of the object, which a check needs and an editor query
+// does not (readers: false, see updateRegistryFiles).
+export function withSource(store, file, source, fn, options = undefined) {
   const registry = store.registry();
   const filename = "/" + file;
   const before = registry.getFileByName(filename);
   try {
-    updateRegistryFiles(registry, [[filename, source]]);
+    updateRegistryFiles(registry, [[filename, source]], options);
     return fn(registry);
   } finally {
-    updateRegistryFiles(registry, [[filename, before?.getRaw()]]);
+    updateRegistryFiles(registry, [[filename, before?.getRaw()]], options);
   }
 }
