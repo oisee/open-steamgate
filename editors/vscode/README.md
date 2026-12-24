@@ -79,7 +79,8 @@ tool vsp classes as read-only is measured against a real system
 agent two MCP servers, both pointed at `osd.url`:
 - **OSD (system state)**, `osd mcp` (`docs/osd-mcp.md`). It answers what ADT
   has no route for: whether the system is ready and which build it serves,
-  the short dumps, the requests nothing answered, a SELECT, a classrun.
+  the short dumps, the requests nothing answered, a SELECT, a classrun, and
+  a report's text elements and variants.
 - **OSD (vsp)**, for the ABAP itself: read, write, activate, search.
   [vsp](https://github.com/oisee/vibing-steampunk) is not bundled. When it
   is missing, or the one on `PATH` is older than the version CI tests

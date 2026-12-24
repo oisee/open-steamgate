@@ -8,6 +8,10 @@ vsp's WebSocket tools look for it. `src/` is the overlay, and every file in
 it says what it changes and why. The handler, its utilities and the service
 interface run unchanged.
 
+`ZCL_OSD_VSP_HTTP` (node `ZOSD_VSP`, `/sap/bc/osd/vsp/`) is ours and not
+vsp's: the three READ actions with a plain GET, for `osd mcp`
+([docs/osd-mcp.md](../../docs/osd-mcp.md)).
+
 What is served, what is not, and the reasons are in
 [docs/adt-mcp-matrix.md](../../docs/adt-mcp-matrix.md), section "VSP bridge".
 The test is `test/vsp-bridge.mjs`.
