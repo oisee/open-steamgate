@@ -82,7 +82,7 @@
       "feature": "Outline (objectstructure)"
     },
     "object.INCL.mainprograms": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "Include main program"
     },
     "write.lockWriteUnlock": {
@@ -110,7 +110,7 @@
       "feature": "Object search (quickSearch)"
     },
     "whereused.references": {
-      "status": "MISSING",
+      "status": "PASS",
       "feature": "Where-used / find references"
     },
     "editor.completion": {
