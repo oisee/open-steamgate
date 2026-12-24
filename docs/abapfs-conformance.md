@@ -140,18 +140,15 @@ which is the form the pinned client parses). What is left, and why:
 | `atc.run` | MISSING | PASS | The checks are the host's ATC command (abaplint rules); the Go store has none. |
 | `debugger.breakpoints` | MISSING | MISSING | Route not served: no ADT debugger; a breakpoint that nothing will hit is not set. |
 
-So no scenario Node serves is MISSING on osgo, and every MISSING is a route
-nobody serves, each for a stated reason.
-
-The same client against the Node host, measured the same day with
-`--start` (`test/run.mjs`, the default child mode, whose ADT front runs in
-the reduced parent kernel): **35 PASS, 0 FAIL, 12 MISSING**, the two extra
-MISSING being `object.INCL.mainprograms` and `whereused.references`, whose
-routes read D010INC and WBCROSSGT and are registered only where the kernel
-has those tables (ZCL_OSD_KERNEL_GUARD=>HAS_CROSS_REFERENCE). With
-`OSD_ADT_ONE_RUNTIME=1`, the ADT step in the serving child, the Node host
-measures **37 / 0 / 10** like osgo. `test/fixtures/abapfs-conformance/expected.json`
-records the default mode.
+Measured 2026-12-24 on i10 against the Node host (`--start`, the default
+mode, main `fa4d624b`): **44 PASS, 0 FAIL, 3 MISSING** of 47. The three are the
+transport and breakpoint rows above. `object.INCL.mainprograms` and
+`whereused.references` pass there since the ADT step runs in the serving child
+by default (#1052). Their routes read D010INC and WBCROSSGT, and are
+registered only where the kernel has those tables
+(ZCL_OSD_KERNEL_GUARD=>HAS_CROSS_REFERENCE), so with
+`OSD_ADT_ONE_RUNTIME=0` they are MISSING.
+`test/fixtures/abapfs-conformance/expected.json` records the default mode.
 
 ## The client, and why it is pinned this way
 
